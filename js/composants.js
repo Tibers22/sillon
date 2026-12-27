@@ -50,8 +50,8 @@ export function actualiserCoeurs(id) {
 
 /* ---------- Playlists ---------- */
 
-/** « ensuite » est appelé une fois les titres ajoutés. */
-export function choisirPlaylist(ids, ancre, ensuite = () => {}) {
+/** « ensuite » est appelé une fois les titres ajoutés. « retour » : menu d'où l'on vient. */
+export function choisirPlaylist(ids, ancre, { ensuite = () => {}, retour = null } = {}) {
   const choix = [{
     icone: "plus", libelle: "Nouvelle playlist",
     faire: async function () {
@@ -77,7 +77,7 @@ export function choisirPlaylist(ids, ancre, ensuite = () => {}) {
       },
     });
   }
-  ouvrirMenu(ancre, "Ajouter à une playlist", choix);
+  ouvrirMenu(ancre, "Ajouter à une playlist", choix, { retour });
 }
 
 /* ---------- File d'attente ---------- */
@@ -123,13 +123,22 @@ async function partager(id) {
 }
 
 /** Ouvre la page de l'artiste, ou demande lequel quand il y en a plusieurs. */
-export function voirArtiste(id, ancre) {
+export function voirArtiste(id, ancre, retour = null) {
   const cles = artistes.clesDuTitre(bibliotheque.titre(id));
   if (cles.length === 1) {
     allerA(artistes.adresseArtiste(cles[0]));
     return;
   }
-  ouvrirMenu(ancre, "Voir l'artiste", cles.map((cle) => ({ icone: "artiste", libelle: artistes.artiste(cle).nom, faire: () => allerA(artistes.adresseArtiste(cle)) })));
+  ouvrirMenu(ancre, "Voir l'artiste", cles.map((cle) => ({ icone: "artiste", libelle: artistes.artiste(cle).nom, faire: () => allerA(artistes.adresseArtiste(cle)) })), { retour });
+}
+
+/** Photo, titre et artiste en haut du menu : on voit sur quoi on agit. */
+function teteDeMenu(titre) {
+  return creer("div", { classe: "menu-tete" },
+    creer("span", { classe: "ligne-etiquette" }, portraitDuTitre(titre)),
+    creer("span", { classe: "ligne-textes" },
+      creer("span", { classe: "menu-nom tronque", texte: titre.t }),
+      creer("span", { classe: "secondaire tronque", texte: titre.a || "Artiste inconnu" })));
 }
 
 /** « depuisLecteur » : le titre en cours, dont on peut vouloir changer la vidéo tout de suite. */
@@ -138,21 +147,22 @@ export function menuTitre(id, ancre, { retirer = null, depuisLecteur = false } =
   const coeur = bibliotheque.estCoupDeCoeur(id);
   const album = artistes.cleAlbum(titre);
   const dansLaBibliotheque = bibliotheque.titresUtilises().has(id);
+  const retour = () => menuTitre(id, ancre, { retirer, depuisLecteur });
   ouvrirMenu(ancre, titre.t, [
     { icone: "file", libelle: "Lire ensuite", faire: () => { lecteur.lireEnsuite(id); annoncer("À suivre : " + titre.t); } },
     { icone: "plus", libelle: "Ajouter à la file", faire: () => ajouterALaFile([id]) },
     { icone: "coeur", libelle: coeur ? "Retirer des coups de cœur" : "Ajouter aux coups de cœur", faire: () => changerCoeur(id) },
-    { icone: "bibliotheque", libelle: "Ajouter à une playlist", faire: () => choisirPlaylist([id], ancre) },
+    { icone: "bibliotheque", libelle: "Ajouter à une playlist", faire: () => choisirPlaylist([id], ancre, { retour }) },
     { icone: "aleatoire", libelle: "Mix à partir de ce titre", faire: () => monmix.lancerAutourDuTitre(id) },
-    dansLaBibliotheque && titre.a ? { icone: "artiste", libelle: "Voir l'artiste", faire: () => voirArtiste(id, ancre) } : null,
+    dansLaBibliotheque && titre.a ? { icone: "artiste", libelle: "Voir l'artiste", faire: () => voirArtiste(id, ancre, retour) } : null,
     dansLaBibliotheque && album ? { icone: "album", libelle: "Voir l'album", faire: () => allerA(artistes.adresseAlbum(album)) } : null,
-    depuisLecteur && !fichiers.empreinteLocale(id) ? { icone: "video", libelle: "Changer de vidéo", faire: () => choisirVideoPour(id) } : null,
-    { icone: "points", libelle: "Autres actions", faire: () => autresActions(id, ancre) },
+    depuisLecteur && lecteur.etat.source === "youtube" ? { icone: "video", libelle: "Changer de vidéo", faire: () => choisirVideoPour(id) } : null,
+    { icone: "points", libelle: "Autres actions", faire: () => autresActions(id, ancre, retour) },
     retirer ? { icone: "corbeille", libelle: retirer.libelle, danger: true, faire: retirer.faire } : null,
-  ]);
+  ], { tete: teteDeMenu(titre) });
 }
 
-function autresActions(id, ancre) {
+function autresActions(id, ancre, retour) {
   const titre = bibliotheque.titre(id);
   const surAppareil = Boolean(fichiers.empreinteLocale(id));
   const horsMix = bibliotheque.estHorsMix(id);
@@ -160,7 +170,7 @@ function autresActions(id, ancre) {
     { icone: "info", libelle: "Détails et corrections", faire: () => ouvrirDetails(id) },
     { icone: "paroles", libelle: "Chercher les paroles", faire: () => ouvrirParoles(id) },
     titre.yt && titre.yt.v ? { icone: "partager", libelle: "Partager", faire: () => partager(id) } : null,
-    surAppareil ? null : { icone: "video", libelle: "Changer de vidéo", faire: () => choisirVideoPour(id) },
+    { icone: "video", libelle: "Changer de vidéo", faire: () => choisirVideoPour(id) },
     {
       icone: horsMix ? "aleatoire" : "exclure", libelle: horsMix ? "Remettre dans les mix" : "Ne plus mettre dans les mix",
       faire: function () {
@@ -168,7 +178,60 @@ function autresActions(id, ancre) {
         annoncer(horsMix ? "Ce titre peut revenir dans les mix." : "Ce titre ne sera plus tiré dans les mix.", { libelle: "Annuler", faire: () => bibliotheque.basculerHorsMix(id) });
       },
     },
-  ]);
+    surAppareil
+      ? { icone: "corbeille", libelle: "Effacer le fichier de cet appareil", faire: () => effacerFichier(id) }
+      : { icone: "appareil", libelle: "Ajouter mon fichier audio", faire: () => choisirFichierPour(id) },
+    bibliotheque.titresUtilises().has(id) ? { icone: "corbeille", libelle: "Supprimer de ma bibliothèque", danger: true, faire: () => supprimerTitre(id) } : null,
+  ], { tete: teteDeMenu(titre), retour });
+}
+
+/* ---------- Fichiers et suppression ---------- */
+
+/** Le titre se lira avec ce fichier, sans connexion, à la place de la vidéo. */
+function choisirFichierPour(id) {
+  const champ = creer("input", {
+    type: "file", accept: fichiers.FORMATS,
+    onchange: async function () {
+      const [fichier] = champ.files;
+      if (!fichier) {
+        return;
+      }
+      annoncer("J'ajoute le fichier…");
+      try {
+        await fichiers.importerPour(id, fichier);
+        annoncer("C'est prêt : « " + bibliotheque.titre(id).t + " » se lit sans connexion sur cet appareil.");
+      } catch (erreur) {
+        annoncer(erreur.message);
+      }
+    },
+  });
+  champ.click();
+}
+
+export async function effacerFichier(id) {
+  const empreinte = fichiers.empreinteLocale(id);
+  if (empreinte) {
+    const remettre = await fichiers.supprimer(empreinte);
+    annoncer("Fichier effacé de cet appareil.", { libelle: "Annuler", faire: remettre });
+  }
+}
+
+/** Retire le titre de partout : coups de cœur, playlists, file de lecture, et son fichier sur cet appareil. */
+export async function supprimerTitre(id) {
+  const nom = bibliotheque.titre(id).t;
+  const empreinte = fichiers.empreinteLocale(id);
+  const retires = bibliotheque.supprimerTitre(id);
+  const remettreFichier = empreinte ? await fichiers.supprimer(empreinte) : null;
+  lecteur.oublier(id);
+  annoncer("« " + nom + " » supprimé de ta bibliothèque.", {
+    libelle: "Annuler",
+    faire: async function () {
+      if (remettreFichier) {
+        await remettreFichier();
+      }
+      bibliotheque.retablirTitre(id, retires);
+    },
+  });
 }
 
 /* ---------- Lignes et listes de titres ---------- */
@@ -219,7 +282,9 @@ export function ligneTitre(id, options = {}) {
     rendreCochable(ligne, principal, id, selection);
     return ligne;
   }
-  ligne.surGlisse = () => ajouterALaFile([id]); // voir gestes.js
+  // Voir gestes.js : glisser ajoute à la file ; maintenir, ou le clic droit, ouvre le menu.
+  ligne.surGlisse = () => ajouterALaFile([id]);
+  ligne.surMaintien = (ancre = menu) => menuTitre(id, ancre, { retirer });
   const menu = boutonIcone("points", "Actions pour " + titre.t, (evenement) => menuTitre(id, evenement.currentTarget, { retirer }));
   ligne.append(principal, boutonCoeur(id), menu);
   if (poignee) {
@@ -310,10 +375,8 @@ export function listeTitres(ids, contexte, { dates = null, retirer = null, surDe
   }, { rootMargin: "1200px" });
 
   liste.append(sentinelle);
+  observateur.observe(sentinelle); // la liste n'est pas encore dans la page : l'observation commence quand elle y arrive
   ajouterPaquet();
-  if (sentinelle.isConnected) {
-    observateur.observe(sentinelle);
-  }
   if (surDeplacement) {
     rendreTriable(liste, surDeplacement);
   }
@@ -399,7 +462,7 @@ export function actualiserLignes() {
 export function boutonsLecture(ids, contexte) {
   const vide = ids.length === 0;
   return creer("div", { classe: "boutons" },
-    creer("button", { type: "button", classe: "bouton principal", disabled: vide, onclick: () => lecteur.jouerListe(ids, Math.max(0, ids.findIndex((id) => lecteur.lisible(id))), contexte, { dansLOrdre: true }) }, icone("lire"), "Lire"),
+    creer("button", { type: "button", classe: "bouton principal", "data-lire": "", disabled: vide, onclick: () => lecteur.jouerListe(ids, Math.max(0, ids.findIndex((id) => lecteur.lisible(id))), contexte, { dansLOrdre: true }) }, icone("lire"), "Lire"),
     creer("button", { type: "button", classe: "bouton bouton-aleatoire", disabled: vide, onclick: () => lecteur.jouerEnAleatoire(ids, contexte) }, icone("aleatoire"), creer("span", { texte: "Aléatoire" })));
 }
 

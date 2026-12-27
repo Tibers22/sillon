@@ -33,10 +33,10 @@ export function vueReglages() {
   const zoneAppareil = creer("section", { classe: "reglage" });
   const zoneImport = creer("section", { classe: "reglage" },
     creer("h2", { texte: "Ajouter de la musique" }),
-    creer("p", { texte: "Importe une liste de titres, un fichier CSV d'un autre service ou une playlist YouTube. Tes propres fichiers audio s'ajoutent dans la page « Fichiers »." }),
+    creer("p", { texte: "Importe une liste de titres, un fichier CSV d'un autre service ou une playlist YouTube. Tes propres fichiers audio s'ajoutent dans la page « Hors ligne »." }),
     creer("div", { classe: "boutons" },
       creer("a", { classe: "bouton", href: "#/importer" }, icone("importer"), "Importer une liste"),
-      creer("a", { classe: "bouton", href: "#/fichiers" }, icone("appareil"), "Fichiers")));
+      creer("a", { classe: "bouton", href: "#/fichiers" }, icone("appareil"), "Hors ligne")));
   // Les clés d'abord tant qu'elles manquent ; ensuite, ce qui sert tous les jours.
   const clesEnPlace = synchro.etat.relie && youtube.clePresente();
   const zoneVersion = creer("section", { classe: "reglage", hidden: true },

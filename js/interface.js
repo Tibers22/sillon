@@ -59,6 +59,7 @@ const TRACES = {
   points: '<circle class="plein" cx="5.500" cy="12" r="1.700"/><circle class="plein" cx="12" cy="12" r="1.700"/><circle class="plein" cx="18.500" cy="12" r="1.700"/>',
   fermer: '<path d="m6 6 12 12M18 6 6 18"/>',
   descendre: '<path d="m5.500 9 6.500 6.500L18.500 9"/>',
+  monter: '<path d="m5.500 15 6.500-6.500 6.500 6.500"/>',
   retour: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   appareil: '<path d="M12 4v10.500M7.800 10.800 12 15l4.200-4.200M5 19.500h14"/>',
   paroles: '<path d="M4.500 6h15M4.500 10.500h9M4.500 15h12M4.500 19.500h6"/>',
@@ -172,7 +173,10 @@ export function ouvrirFeuille(contenu, { ancre = null, titre = "" } = {}) {
   const voile = document.getElementById("voile");
   const feuille = document.getElementById("feuille");
   const retourFocus = document.activeElement;
-  feuille.replaceChildren(contenu);
+  const prise = creer("div", { classe: "feuille-prise", "aria-hidden": "true" }); // iPhone : se tire vers le bas pour fermer
+  feuille.replaceChildren(prise, contenu);
+  feuille.scrollTop = 0;
+  rendreTirable(feuille, prise, () => fermer());
   feuille.setAttribute("aria-label", titre || "Menu");
   feuille.hidden = false;
   voile.hidden = false;
@@ -263,8 +267,36 @@ function placerFeuille(feuille, ancre) {
   feuille.style.maxHeight = window.innerHeight - haut - marge + "px";
 }
 
-/** Menu : chaque choix est { icone, libelle, faire, danger }. */
-export function ouvrirMenu(ancre, titre, choix) {
+/** Tirer la feuille vers le bas la ferme. En dessous du quart de sa hauteur, elle reprend sa place. */
+function rendreTirable(feuille, prise, fermer) {
+  prise.addEventListener("pointerdown", function (depart) {
+    const { pointerId, clientY } = depart;
+    let distance = 0;
+    prise.setPointerCapture(pointerId);
+    function bouger(evenement) {
+      distance = Math.max(0, evenement.clientY - clientY);
+      feuille.style.transform = "translateY(" + distance + "px)";
+    }
+    function finir() {
+      prise.removeEventListener("pointermove", bouger);
+      prise.removeEventListener("pointerup", finir);
+      prise.removeEventListener("pointercancel", finir);
+      feuille.style.transform = "";
+      if (distance > Math.min(90, feuille.offsetHeight / 4)) {
+        fermer();
+      }
+    }
+    prise.addEventListener("pointermove", bouger);
+    prise.addEventListener("pointerup", finir);
+    prise.addEventListener("pointercancel", finir);
+  });
+}
+
+/**
+ * Menu : chaque choix est { icone, libelle, faire, danger }.
+ * « tete » : un élément à la place du titre écrit. « retour » : revient au menu précédent.
+ */
+export function ouvrirMenu(ancre, titre, choix, { tete = null, retour = null } = {}) {
   const boutons = choix.filter(Boolean).map((element) => creer("button", {
     type: "button", classe: element.danger ? "danger" : "",
     onclick: function () {
@@ -272,7 +304,14 @@ export function ouvrirMenu(ancre, titre, choix) {
       element.faire();
     },
   }, element.icone ? icone(element.icone) : null, creer("span", { texte: element.libelle })));
-  const contenu = creer("div", { classe: "menu" }, titre ? creer("p", { classe: "menu-titre", texte: titre }) : null, boutons);
+  let entete = tete || (titre ? creer("p", { classe: "menu-titre", texte: titre }) : null);
+  if (retour) {
+    entete = creer("div", { classe: "menu-retour" }, boutonIcone("retour", "Retour", function () {
+      fermer();
+      retour();
+    }), entete);
+  }
+  const contenu = creer("div", { classe: "menu" }, entete, boutons);
   const fermer = ouvrirFeuille(contenu, { ancre, titre });
 }
 

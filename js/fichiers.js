@@ -10,6 +10,7 @@ export const evenements = new EventTarget();
 
 // Résumé de chaque fichier présent : empreinte -> { nom, taille, le, titre }.
 let index = {};
+const parTitre = new Map(); // titre -> empreinte de son fichier (le dernier ajouté, s'il en a plusieurs)
 const urls = new Map();
 
 export async function charger() {
@@ -23,8 +24,35 @@ export async function charger() {
       change = true;
     }
   }
+  ranger();
   if (change) {
-    await ecrire("etat", "fichiers", index);
+    await enregistrerIndex();
+  }
+  signaler();
+}
+
+function ranger() {
+  parTitre.clear();
+  for (const { empreinte, titre } of liste().reverse()) {
+    parTitre.set(titre, empreinte);
+  }
+}
+
+async function enregistrerIndex() {
+  ranger();
+  await ecrire("etat", "fichiers", index);
+}
+
+/**
+ * Dit aux autres appareils quels titres ont leur fichier ici. À refaire après une synchronisation :
+ * un appareil qui efface son fichier efface aussi la mention, même si un autre l'a toujours.
+ */
+export function signaler() {
+  for (const [id, empreinte] of parTitre) {
+    const titre = bibliotheque.titre(id);
+    if (titre && !bibliotheque.aUnFichier(titre)) {
+      bibliotheque.definirFichier(id, empreinte);
+    }
   }
 }
 
@@ -34,11 +62,7 @@ export function estPresent(empreinte) {
 
 /** Empreinte du fichier si ce titre peut être lu sans connexion sur cet appareil. */
 export function empreinteLocale(idTitre) {
-  const titre = bibliotheque.titre(idTitre);
-  if (titre && titre.f && estPresent(titre.f.e)) {
-    return titre.f.e;
-  }
-  return null;
+  return parTitre.get(idTitre) || null;
 }
 
 export function liste() {
@@ -60,10 +84,21 @@ export function tailleTotale() {
 
 /** Titres lisibles sans connexion, les plus récents d'abord. */
 export function titresLocaux() {
-  const resultat = [];
+  const resultat = new Set();
   for (const fiche of liste()) {
-    if (empreinteLocale(fiche.titre)) {
-      resultat.push(fiche.titre);
+    if (bibliotheque.titre(fiche.titre)) {
+      resultat.add(fiche.titre);
+    }
+  }
+  return [...resultat];
+}
+
+/** Titres dont le fichier est seulement sur un autre appareil. */
+export function titresAilleurs() {
+  const resultat = [];
+  for (const id of bibliotheque.tousLesTitres()) {
+    if (bibliotheque.aUnFichier(bibliotheque.titre(id)) && !empreinteLocale(id)) {
+      resultat.push(id);
     }
   }
   return resultat;
@@ -160,7 +195,7 @@ export async function importer(fichiers, surAvancement = () => {}) {
         pochette,
       });
       index[empreinte] = { nom: fichier.name, taille: fichier.size, le: Date.now(), titre: id };
-      await ecrire("etat", "fichiers", index);
+      await enregistrerIndex();
       bibliotheque.ajouterTitre({ t: titre, a: artiste, al: etiquettes.album || "", d: duree }, id);
       bibliotheque.definirFichier(id, empreinte);
       bilan.ajoutes.push(id);
@@ -177,6 +212,33 @@ export async function importer(fichiers, surAvancement = () => {}) {
     evenements.dispatchEvent(new Event("changement"));
   }
   return bilan;
+}
+
+/** Ajoute un fichier choisi pour ce titre précis, quels que soient les noms écrits dans le fichier. */
+export async function importerPour(id, fichier) {
+  const empreinte = await calculerEmpreinte(fichier);
+  if (!estPresent(empreinte)) {
+    if ((await lireDuree(fichier)) < 0) {
+      throw new Error("Ce fichier ne peut pas être lu sur cet appareil.");
+    }
+    const pochette = await preparerPochette(lireEtiquettes(await fichier.arrayBuffer()).pochette);
+    try {
+      await ecrire("fichiers", empreinte, { contenu: new Blob([fichier], { type: typeAudio(fichier) }), pochette });
+    } catch (erreur) {
+      const pleine = erreur && erreur.name === "QuotaExceededError";
+      throw new Error(pleine ? "Il n'y a plus de place sur cet appareil pour ce fichier." : "Ce fichier n'a pas pu être enregistré.");
+    }
+  }
+  const ancienne = empreinteLocale(id);
+  index[empreinte] = { nom: fichier.name, taille: fichier.size, le: Date.now(), titre: id };
+  if (ancienne && ancienne !== empreinte) {
+    await effacer("fichiers", ancienne);
+    delete index[ancienne];
+  }
+  await enregistrerIndex();
+  bibliotheque.definirFichier(id, empreinte);
+  demanderPersistance();
+  evenements.dispatchEvent(new Event("changement"));
 }
 
 /** Safari a besoin du bon type pour lire le fichier ; Fichiers (iOS) ne le donne pas toujours. */
@@ -217,11 +279,26 @@ export function libererSauf(empreintes) {
   }
 }
 
+/** Efface un fichier de cet appareil. Renvoie une fonction qui le remet (pour « Annuler »). */
 export async function supprimer(empreinte) {
-  await effacer("fichiers", empreinte);
-  delete index[empreinte];
-  await ecrire("etat", "fichiers", index);
-  evenements.dispatchEvent(new Event("changement"));
+  const fiche = index[empreinte];
+  const enregistre = await lire("fichiers", empreinte);
+
+  async function changer(present) {
+    if (present) {
+      await ecrire("fichiers", empreinte, enregistre);
+      index[empreinte] = fiche;
+    } else {
+      await effacer("fichiers", empreinte);
+      delete index[empreinte];
+    }
+    await enregistrerIndex();
+    bibliotheque.definirFichier(fiche.titre, empreinteLocale(fiche.titre) || "");
+    evenements.dispatchEvent(new Event("changement"));
+  }
+
+  await changer(false);
+  return () => changer(true);
 }
 
 /** Demande au navigateur de ne pas effacer les fichiers quand l'appareil manque de place. */

@@ -19,13 +19,14 @@ Ce dépôt contient seulement l'application, **vide**. Chacun installe sa propre
 - Mix de 20 titres tirés des coups de cœur, ou autour d'un artiste ou d'un titre
 - File d'attente : glisser un titre vers la droite l'ajoute à la file
 - Import d'une liste de titres, d'un fichier CSV ou d'une playlist YouTube
-- Import de fichiers MP3, M4A, FLAC ou WAV, lisibles hors connexion et écran verrouillé
+- Page **Hors ligne** : tes fichiers MP3, M4A, FLAC ou WAV se lisent sans connexion, sans publicité et écran verrouillé. Un bouton du lecteur montre la vidéo du même titre
+- Sur iPhone, bandeau de lecture réductible à une ligne et gestes habituels : maintenir un titre pour son menu, balayer le lecteur pour l'ouvrir ou changer de titre
 - Mes écoutes (récentes et plus écoutées), minuteur d'arrêt, thème clair ou sombre, raccourcis clavier
 
 ## Ce que Sillon ne fait pas
 
-- **Télécharger ou extraire l'audio de YouTube** (ou d'un autre service). Les conditions de YouTube l'interdisent, et demandent aussi que la vidéo reste visible. Sur iPhone, un titre YouTube s'arrête donc quand l'écran se verrouille. Seuls les fichiers importés continuent.
-- **Enlever les publicités de YouTube.** Son lecteur en passe parfois avant un titre, et les règles de son API interdisent aux applications de les bloquer. Les fichiers importés n'en ont pas.
+- **Télécharger ou extraire l'audio de YouTube** (ou d'un autre service). Les [règles de YouTube](https://developers.google.com/youtube/terms/developer-policies) l'interdisent, même pour l'audio seul. Elles demandent aussi que la vidéo reste visible, sur au moins 200 × 200 pixels, tant qu'elle joue. Sur iPhone, un titre YouTube s'arrête donc quand l'écran se verrouille. Seuls les fichiers de la page **Hors ligne** continuent.
+- **Enlever les publicités de YouTube.** Son lecteur en passe parfois avant un titre, et les règles de son API interdisent aux applications de les bloquer. Tes propres fichiers n'en ont pas.
 - **Afficher les paroles.** Aucune source gratuite n'en a les droits. Un bouton ouvre une recherche sur Genius.
 
 ## Installer sa propre copie
@@ -103,9 +104,15 @@ Trois façons, dans **Réglages**, puis **Importer une liste** :
 - **Choisir un fichier CSV** exporté d'un autre service. [TuneMyMusic](https://www.tunemymusic.com/) et [Soundiiz](https://soundiiz.com/) savent exporter depuis Deezer, Spotify ou Apple Music (leur version gratuite limite le nombre de titres). Si le fichier contient plusieurs playlists, Sillon les recrée.
 - **Coller le lien d'une playlist YouTube** publique ou non répertoriée.
 
-Pour chaque titre d'une liste, Sillon doit trouver la bonne vidéo. Dans **Réglages**, le bouton **Préparer maintenant** le fait à l'avance. Une recherche prépare souvent plusieurs titres, mais une grande bibliothèque peut demander quelques jours. Les titres dont la vidéo n'est pas sûre sont dans **À vérifier** : écoute, puis confirme ou refuse.
+Pour chaque titre d'une liste, Sillon doit trouver la bonne vidéo. Dans **Réglages**, le bouton **Préparer maintenant** le fait à l'avance. Une recherche prépare souvent plusieurs titres, mais une grande bibliothèque peut demander quelques jours. Les titres dont la vidéo n'est pas sûre sont dans **À vérifier** : écoute, puis confirme, refuse ou supprime le titre.
 
-Tes propres fichiers audio s'ajoutent dans la page **Fichiers**, sur chaque appareil.
+### Écouter hors ligne
+
+Tes propres fichiers audio s'ajoutent dans la page **Hors ligne**, sur chaque appareil : CD copiés, titres achetés à l'unité, titres offerts par les artistes.
+
+- Un fichier qui porte le nom d'un titre de ta bibliothèque remplace sa vidéo tout seul.
+- Sinon, ouvre le menu du titre, puis **Autres actions** et **Ajouter mon fichier audio**.
+- Sur iPhone, les fichiers se choisissent dans l'app Fichiers. Ceux du Mac y sont s'ils sont dans iCloud Drive.
 
 ## Questions fréquentes
 
@@ -117,7 +124,7 @@ Tes propres fichiers audio s'ajoutent dans la page **Fichiers**, sur chaque appa
 | --- | --- |
 | Coups de cœur, playlists, écoutes, photos choisies, clé YouTube | Ton dépôt GitHub privé et tes appareils reliés |
 | Clé GitHub | Uniquement sur les appareils où tu l'as collée |
-| Fichiers audio importés | Uniquement sur l'appareil où tu les as importés |
+| Fichiers audio | Uniquement sur l'appareil où tu les as ajoutés |
 
 **La synchronisation s'est arrêtée.** La clé GitHub a sans doute expiré (au bout d'un an). Crée-en une nouvelle, puis utilise « Remplacer la clé GitHub » dans les réglages de chaque appareil.
 
@@ -133,7 +140,7 @@ Sans étape de compilation : HTML, CSS et modules JavaScript.
 
 | Fichier | Rôle |
 | --- | --- |
-| `js/app.js`, `js/navigation.js` | Démarrage, pages, raccourcis |
+| `js/app.js`, `js/navigation.js`, `js/barre.js` | Démarrage, pages, retour en arrière, raccourcis |
 | `js/lecteur.js`, `js/file.js` | Choix entre fichier et YouTube, file d'attente |
 | `js/son.js`, `js/video.js` | Lecture des fichiers, lecture YouTube |
 | `js/bibliotheque.js`, `js/fusion.js` | Titres, coups de cœur, playlists, écoutes, et leur fusion entre appareils |

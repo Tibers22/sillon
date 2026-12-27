@@ -132,7 +132,6 @@ export function vueArtiste(cle) {
   const titres = creer("section", { classe: "bloc" });
   const suite = creer("div", { classe: "blocs" });
   const noeud = creer("div", { classe: "page" },
-    creer("a", { classe: "retour", href: "#/artistes" }, icone("retour"), "Artistes"),
     creer("header", { classe: "fiche-tete" }, photo, creer("div", { classe: "fiche-textes" }, creer("h1", { texte: nom }), resume, boutons)),
     titres, suite);
 

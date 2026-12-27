@@ -177,7 +177,7 @@ export function listeFiltrable({ source, contexte, libelleOrdre, dates = null, r
     barre.replaceChildren(
       creer("p", { classe: "barre-nombre", role: "status", texte: rien ? "Coche des titres" : pluriel(ids.length, "titre") }),
       boutonIcone("file", "Ajouter à la file", () => { ajouterALaFile(ids); basculerSelection(); }, { disabled: rien }),
-      boutonIcone("plus", "Ajouter à une playlist", (evenement) => choisirPlaylist(ids, evenement.currentTarget, basculerSelection), { disabled: rien }),
+      boutonIcone("plus", "Ajouter à une playlist", (evenement) => choisirPlaylist(ids, evenement.currentTarget, { ensuite: basculerSelection }), { disabled: rien }),
       boutonIcone("coeur", tousAimes ? "Retirer des coups de cœur" : "Ajouter aux coups de cœur", () => changerLesCoeurs(ids, tousAimes), { disabled: rien, "aria-pressed": String(tousAimes) }),
       retirer ? boutonIcone("corbeille", retirer.libelle, () => { retirer.plusieurs(ids); basculerSelection(); }, { disabled: rien }) : "",
       creer("button", { type: "button", classe: "bouton-texte", texte: "Tout", onclick: toutCocher }),

@@ -4,18 +4,24 @@
 // déplacé dans la page, car cela couperait la musique.
 
 import * as bibliotheque from "./bibliotheque.js";
+import * as artistes from "./artistes.js";
 import * as lecteur from "./lecteur.js";
 import * as minuteur from "./minuteur.js";
 import { Disque } from "./disque.js";
-import { definirFermeture } from "./navigation.js";
+import { allerA, definirFermeture } from "./navigation.js";
 import { portraitDuTitre } from "./photos.js";
 import { confirmer, refuser } from "./verification.js";
+import { balayer, bloquerLeClic } from "./gestes.js";
 import { creer, icone, boutonIcone, insecables, ouvrirMenu, demanderTexte, annoncer } from "./interface.js";
 import { boutonCoeur, choisirPlaylist, menuTitre, ouvrirParoles, rendreTriable, voirArtiste } from "./composants.js";
 import { formaterPosition, formaterDuree, pluriel } from "./outils.js";
 
 const SUITE_AFFICHEE = 40;
+const HAUTEUR_VIDEO = 200; // YouTube demande au moins 200 × 200 pixels pendant la lecture
+const HAUTEUR_PRISE = 26;
+const CLE_BANDEAU = "sillon-bandeau";
 const elements = {};
+let bandeau = lireBandeau(); // { petit, aGauche }
 let disque = null;
 let glisse = false; // la personne déplace le curseur de lecture
 let titreAffiche = null;
@@ -26,6 +32,10 @@ export function installer() {
   elements.video = creer("div", { classe: "scene-video" });
   disque = new Disque();
   elements.scene = creer("div", { classe: "scene" }, elements.video, disque.element);
+  // Petit bandeau sur iPhone : la vidéo flotte au-dessus, et cette prise la fait passer d'un côté à l'autre.
+  elements.prise = creer("button", { type: "button", classe: "scene-prise", "aria-label": "Déplacer la vidéo de l'autre côté", onclick: () => changerBandeau({ aGauche: !bandeau.aGauche }) });
+  rendreDeplacable(elements.prise);
+  elements.photo = creer("span", { classe: "platine-photo", "aria-hidden": "true" });
 
   elements.titre = creer("span", { classe: "platine-titre" });
   elements.artiste = creer("span", { classe: "platine-artiste" });
@@ -53,6 +63,7 @@ export function installer() {
 
   elements.aleatoire = boutonIcone("aleatoire", "Lecture aléatoire", lecteur.basculerAleatoire, { "aria-pressed": "false" });
   elements.precedent = boutonIcone("precedent", "Titre précédent", lecteur.precedent);
+  elements.precedent.classList.add("bouton-precedent");
   elements.lire = boutonIcone("lire", "Lire", lecteur.basculer);
   elements.lire.classList.add("bouton-lire");
   elements.suivant = boutonIcone("suivant", "Titre suivant", () => lecteur.suivant());
@@ -60,6 +71,8 @@ export function installer() {
   elements.aleatoire.classList.add("secondaire-quai");
   elements.repeter.classList.add("secondaire-quai");
   const commandes = creer("div", { classe: "commandes" }, elements.aleatoire, elements.precedent, elements.lire, elements.suivant, elements.repeter);
+  elements.taille = boutonIcone("descendre", "Réduire le bandeau", () => changerBandeau({ petit: !bandeau.petit }));
+  elements.taille.classList.add("bouton-taille");
 
   elements.actions = creer("div", { classe: "platine-actions" });
   elements.arret = creer("p", { classe: "secondaire petit platine-arret", hidden: true });
@@ -92,12 +105,21 @@ export function installer() {
     lecteur.deplacerDansLaFile(premier + de, premier + vers);
   });
 
-  elements.contexte = creer("p", { classe: "platine-contexte tronque" });
+  elements.contexte = creer("button", { type: "button", classe: "platine-contexte tronque", onclick: voirContexte });
   const tete = creer("div", { classe: "platine-tete" }, boutonIcone("descendre", "Réduire le lecteur", fermer), elements.contexte);
 
-  platine.append(tete, elements.scene,
-    creer("div", { classe: "platine-corps" }, elements.textes, elements.lienArtiste, elements.message, elements.doute, avance, commandes, elements.actions, elements.arret, volume, suite));
+  const corps = creer("div", { classe: "platine-corps" }, elements.photo, elements.textes, elements.lienArtiste, elements.message, elements.doute, avance, commandes, elements.taille, elements.actions, elements.arret, volume, suite);
+  platine.append(tete, elements.scene, elements.prise, corps);
 
+  // Au doigt, comme ailleurs : vers le haut pour ouvrir, vers le bas pour réduire, sur le côté pour changer de titre.
+  const surLeBandeau = (action) => () => { if (!estOuverte()) { action(); } };
+  balayer(corps, {
+    haut: surLeBandeau(ouvrir), bas: surLeBandeau(() => changerBandeau({ petit: true })),
+    gauche: surLeBandeau(() => lecteur.suivant()), droite: surLeBandeau(lecteur.precedent),
+  });
+  balayer(tete, { bas: fermer });
+
+  lecteur.evenements.addEventListener("annonce", (evenement) => annoncer(evenement.detail));
   lecteur.evenements.addEventListener("etat", rendre);
   lecteur.evenements.addEventListener("temps", rendreTemps);
   minuteur.evenements.addEventListener("changement", rendre);
@@ -125,12 +147,83 @@ export function installer() {
   return elements.video;
 }
 
+/* ---------- Taille du bandeau (iPhone) ---------- */
+
+function lireBandeau() {
+  try {
+    return { petit: false, aGauche: false, ...JSON.parse(localStorage.getItem(CLE_BANDEAU)) };
+  } catch {
+    return { petit: false, aGauche: false };
+  }
+}
+
+function changerBandeau(choix) {
+  bandeau = { ...bandeau, ...choix };
+  try {
+    localStorage.setItem(CLE_BANDEAU, JSON.stringify(bandeau));
+  } catch {
+    // Le choix vaut jusqu'à la fermeture de l'app.
+  }
+  rendreBandeau();
+}
+
+/**
+ * « fin » : une seule ligne, toujours pour un fichier, au choix pour une vidéo. Tant qu'une vidéo joue,
+ * elle reste visible à la taille minimum : elle flotte au-dessus. En pause, il ne reste que la ligne.
+ */
+function rendreBandeau() {
+  const video = lecteur.etat.source === "youtube";
+  const enPause = lecteur.etat.statut === "pause" || lecteur.etat.statut === "erreur";
+  const fin = !video || bandeau.petit;
+  elements.platine.classList.toggle("fin", fin);
+  elements.platine.classList.toggle("flottante", video && fin && !enPause);
+  elements.platine.classList.toggle("a-gauche", bandeau.aGauche);
+  elements.taille.hidden = !video;
+  const libelle = fin ? "Agrandir le bandeau" : "Réduire le bandeau";
+  if (elements.taille.title !== libelle) {
+    elements.taille.replaceChildren(icone(fin ? "monter" : "descendre"));
+    elements.taille.title = libelle;
+    elements.taille.setAttribute("aria-label", libelle);
+  }
+  mesurer();
+}
+
+/** La prise suit le doigt avec la vidéo, qui se range ensuite du côté le plus proche. */
+function rendreDeplacable(prise) {
+  prise.addEventListener("pointerdown", function (depart) {
+    const libre = window.innerWidth - HAUTEUR_VIDEO;
+    let distance = 0;
+    prise.setPointerCapture(depart.pointerId);
+    function bouger(evenement) {
+      const voulue = evenement.clientX - depart.clientX;
+      distance = bandeau.aGauche ? Math.max(0, Math.min(libre, voulue)) : Math.min(0, Math.max(-libre, voulue));
+      elements.platine.style.setProperty("--decalage", distance + "px");
+    }
+    function finir() {
+      prise.removeEventListener("pointermove", bouger);
+      prise.removeEventListener("pointerup", finir);
+      prise.removeEventListener("pointercancel", finir);
+      elements.platine.style.removeProperty("--decalage");
+      if (Math.abs(distance) > 8) {
+        bloquerLeClic(prise);
+      }
+      if (Math.abs(distance) > libre / 2) {
+        changerBandeau({ aGauche: !bandeau.aGauche });
+      }
+    }
+    prise.addEventListener("pointermove", bouger);
+    prise.addEventListener("pointerup", finir);
+    prise.addEventListener("pointercancel", finir);
+  });
+}
+
 /** Hauteur prise en bas de l'écran : les listes, menus et messages s'arrêtent au-dessus. */
 function mesurer() {
   const surTelephone = !window.matchMedia("(min-width: 900px)").matches;
   const platine = elements.platine;
   const visible = !platine.hidden && !estOuverte();
-  const hauteur = surTelephone && visible ? platine.offsetHeight : 0;
+  const flottante = platine.classList.contains("flottante") ? HAUTEUR_VIDEO + HAUTEUR_PRISE : 0;
+  const hauteur = surTelephone && visible ? platine.offsetHeight + flottante : 0;
   document.documentElement.style.setProperty("--quai", hauteur + "px");
   document.documentElement.style.setProperty("--bas-de-scene", elements.scene.getBoundingClientRect().bottom + "px");
 }
@@ -190,6 +283,7 @@ function rendre() {
   elements.lienArtiste.textContent = titre.a || "Artiste inconnu";
   elements.lienArtiste.disabled = !titre.a || !bibliotheque.titresUtilises().has(id);
   elements.contexte.textContent = jeu.contexte.nom || "";
+  elements.contexte.disabled = adresseDuContexte() === "";
   elements.message.textContent = insecables(jeu.message);
   elements.message.hidden = jeu.message === "";
   elements.platine.classList.toggle("a-toucher", jeu.statut === "attente");
@@ -213,19 +307,21 @@ function rendre() {
   if (titreAffiche !== id) {
     titreAffiche = id;
     disque.definir([{ id, ...titre }]);
+    elements.photo.replaceChildren(portraitDuTitre(titre));
   }
   rendreActions(id, titre);
   elements.volume.value = Math.round(jeu.volume * 100);
   colorierCurseur(elements.volume);
   rendreTemps();
   rendreSuite();
-  mesurer();
+  rendreBandeau();
 }
 
 function rendreActions(id, titre) {
   const surYoutube = lecteur.etat.source === "youtube";
   const doute = surYoutube && Boolean(titre.yt && titre.yt.v && titre.yt.doute);
-  const cle = [id, doute, minuteur.estActif()].join();
+  const autre = lecteur.autreVersion();
+  const cle = [id, doute, autre, minuteur.estActif()].join();
   if (elements.actions.dataset.cle === cle) {
     return;
   }
@@ -235,6 +331,8 @@ function rendreActions(id, titre) {
     boutonIcone("plus", "Ajouter à une playlist", (evenement) => choisirPlaylist([id], evenement.currentTarget)),
     boutonIcone("paroles", "Chercher les paroles", () => ouvrirParoles(id)),
     boutonIcone("lune", "Minuteur d'arrêt", ouvrirMinuteur, { "aria-pressed": String(minuteur.estActif()) }),
+    autre === "video" ? boutonIcone("video", "Voir la vidéo", lecteur.changerDeVersion) : "",
+    autre === "fichier" ? boutonIcone("appareil", "Revenir à mon fichier, sans publicité", lecteur.changerDeVersion) : "",
     boutonIcone("points", "Actions pour ce titre", (evenement) => menuTitre(id, evenement.currentTarget, { depuisLecteur: true })));
   rendreArret();
 
@@ -245,6 +343,28 @@ function rendreActions(id, titre) {
       creer("button", { type: "button", classe: "bouton", texte: "Oui", onclick: () => confirmer(id) }),
       creer("button", { type: "button", classe: "bouton", texte: "Non", onclick: () => refuser(id) }));
   }
+}
+
+/* ---------- D'où vient ce qui joue ---------- */
+
+/** Page de la playlist, de l'album ou de l'artiste en cours. Vide s'il n'y en a pas. */
+function adresseDuContexte() {
+  const { type, id } = lecteur.etat.contexte;
+  const pages = { coeurs: "#/coeurs", fichiers: "#/fichiers", ailleurs: "#/fichiers", recents: "#/ecoutes", top: "#/ecoutes", verifier: "#/a-verifier", mix: "#/" };
+  if (type === "playlist") {
+    return bibliotheque.playlist(id) ? "#/playlist/" + id : "";
+  }
+  if (type === "artiste" || type === "invite") {
+    return artistes.artiste(id) ? artistes.adresseArtiste(id) : "";
+  }
+  if (type === "album") {
+    return artistes.album(id) ? artistes.adresseAlbum(id) : "";
+  }
+  return pages[type] || "";
+}
+
+function voirContexte() {
+  allerA(adresseDuContexte());
 }
 
 /* ---------- Minuteur ---------- */
@@ -324,7 +444,9 @@ function rendreSuite() {
   elements.file.replaceChildren(...ajoutes.map((id, i) => ligneSuite(id, debutFile + i)));
   const reste = jeu.file.length - debutSuite - suivants.length;
   elements.teteSuite.hidden = suivants.length === 0;
-  elements.titreSuite.textContent = jeu.contexte.nom && jeu.contexte.type !== "file" ? "Ensuite : " + jeu.contexte.nom : "Ensuite";
+  const nomme = jeu.contexte.nom && jeu.contexte.type !== "file";
+  elements.titreSuite.replaceChildren(nomme ? "Ensuite : " : "Ensuite",
+    nomme ? creer("button", { type: "button", classe: "lien-contexte", texte: jeu.contexte.nom, onclick: voirContexte, disabled: adresseDuContexte() === "" }) : "");
   elements.suite.replaceChildren(...suivants.map((id, i) => ligneSuite(id, debutSuite + i)));
   elements.resteSuite.textContent = reste > 0 ? "et " + pluriel(reste, "autre titre", "autres titres") : "";
 }

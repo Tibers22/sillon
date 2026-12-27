@@ -6,6 +6,7 @@ import * as lecteur from "../lecteur.js";
 import * as youtube from "../youtube.js";
 import { portraitDuTitre } from "../photos.js";
 import { confirmer, refuser } from "../verification.js";
+import { supprimerTitre } from "../composants.js";
 import { choisirVideoPour } from "./choixvideo.js";
 import { creer, icone, annoncer, insecables } from "../interface.js";
 import { formaterDuree, pluriel, temporiser } from "../outils.js";
@@ -16,7 +17,6 @@ export function vueAVerifier() {
   const resume = creer("p");
   const zone = creer("ul", { classe: "verifications" });
   const noeud = creer("div", { classe: "page" },
-    creer("a", { classe: "retour", href: "#/reglages" }, icone("retour"), "Réglages"),
     creer("h1", { texte: "À vérifier" }), resume, zone);
 
   function rendre() {
@@ -81,7 +81,8 @@ function carte(id, ids) {
       creer("p", { classe: "verification-video", texte: "Aucune vidéo trouvée." }),
       creer("div", { classe: "boutons" },
         creer("button", { type: "button", classe: "bouton principal", onclick: () => choisirVideoPour(id) }, icone("recherche"), "Choisir une vidéo"),
-        creer("button", { type: "button", classe: "bouton", onclick: () => laisser(id), texte: "Laisser sans vidéo" })));
+        creer("button", { type: "button", classe: "bouton", onclick: () => laisser(id), texte: "Laisser sans vidéo" }),
+        boutonSupprimer(id)));
   }
 
   const video = descriptions.get(titre.yt.v);
@@ -104,7 +105,13 @@ function carte(id, ids) {
     creer("div", { classe: "boutons" },
       creer("button", { type: "button", classe: "bouton principal", onclick: () => confirmer(id) }, icone("valide"), "C'est la bonne"),
       boutonRefuser,
-      creer("button", { type: "button", classe: "bouton-texte", texte: "Choisir moi-même", onclick: () => choisirVideoPour(id) })));
+      creer("button", { type: "button", classe: "bouton-texte", texte: "Choisir moi-même", onclick: () => choisirVideoPour(id) }),
+      boutonSupprimer(id)));
+}
+
+/** Pas de bonne vidéo : le titre quitte les coups de cœur et les playlists. */
+function boutonSupprimer(id) {
+  return creer("button", { type: "button", classe: "bouton-texte supprimer", "aria-label": "Supprimer « " + bibliotheque.titre(id).t + " » de ma bibliothèque", texte: "Supprimer", onclick: () => supprimerTitre(id) });
 }
 
 function laisser(id) {

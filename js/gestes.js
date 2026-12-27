@@ -1,4 +1,5 @@
-// Glisser une ligne vers la droite pour l'ajouter à la file d'attente.
+// Les gestes au doigt : glisser une ligne vers la droite pour l'ajouter à la file, la maintenir pour
+// ouvrir son menu, balayer le lecteur.
 //
 // Le défilement vertical reste au navigateur (touch-action: pan-y dans le style). Un geste qui part
 // du bord gauche de l'écran est ignoré : sur iPhone, il sert à revenir en arrière.
@@ -9,17 +10,91 @@ const BORD = 24;
 const DEPART = 12; // en dessous, ce n'est pas encore un geste
 const SEUIL = 76; // distance à partir de laquelle relâcher ajoute le titre
 const FREIN = 0.3; // au-delà du seuil, la ligne résiste
+const MAINTIEN = 480; // millisecondes
+const BALAYAGE = 44; // distance d'un balayage du lecteur
 
-/** « zone » contient des lignes ; celles qui acceptent le geste ont une fonction surGlisse. */
+/** « zone » contient des lignes. Celles qui acceptent ces gestes ont une fonction surGlisse, et surMaintien(ancre). */
 export function installer(zone) {
+  let auDoigt = false;
   zone.addEventListener("pointerdown", function (depart) {
-    if (depart.pointerType !== "touch" || !depart.isPrimary || depart.clientX < BORD) {
+    auDoigt = depart.pointerType === "touch";
+    if (!auDoigt || !depart.isPrimary || depart.clientX < BORD) {
       return;
     }
     const ligne = depart.target.closest(".ligne, .ligne-video");
     if (ligne && ligne.surGlisse && !depart.target.closest(".poignee")) {
-      suivre(ligne, depart);
+      const abandonner = suivre(ligne, depart);
+      if (ligne.surMaintien && !depart.target.closest(".bouton-icone")) {
+        attendreMaintien(ligne, depart, abandonner);
+      }
     }
+  });
+  // À la souris, le clic droit ouvre le même menu, à l'endroit du clic.
+  zone.addEventListener("contextmenu", function (evenement) {
+    const ligne = evenement.target.closest(".ligne, .ligne-video");
+    if (!ligne || !ligne.surMaintien) {
+      return;
+    }
+    evenement.preventDefault();
+    if (!auDoigt) {
+      const { clientX, clientY } = evenement;
+      ligne.surMaintien({ getBoundingClientRect: () => new DOMRect(clientX, clientY, 0, 0) });
+    }
+  });
+}
+
+/** Le doigt reste posé sur la ligne sans bouger : son menu s'ouvre. */
+function attendreMaintien(ligne, depart, abandonner) {
+  function arreter() {
+    clearTimeout(minuteur);
+    window.removeEventListener("pointermove", surMouvement);
+    window.removeEventListener("pointerup", arreter);
+    window.removeEventListener("pointercancel", arreter);
+  }
+  function surMouvement(evenement) {
+    if (Math.hypot(evenement.clientX - depart.clientX, evenement.clientY - depart.clientY) > 9) {
+      arreter();
+    }
+  }
+  const minuteur = setTimeout(function () {
+    arreter();
+    abandonner(); // le doigt ne peut plus faire glisser la ligne
+    // Le doigt est encore posé : ce qu'il touchera en se levant ne doit rien déclencher.
+    window.addEventListener("pointerup", () => bloquerLeClic(document), { once: true });
+    ligne.surMaintien();
+  }, MAINTIEN);
+  window.addEventListener("pointermove", surMouvement);
+  window.addEventListener("pointerup", arreter);
+  window.addEventListener("pointercancel", arreter);
+}
+
+/** Balayage court sur un élément qui ne défile pas. « actions » : fonctions haut, bas, gauche et droite (celles qui manquent sont ignorées). */
+export function balayer(element, actions) {
+  element.addEventListener("pointerdown", function (depart) {
+    if (depart.pointerType !== "touch" || !depart.isPrimary || depart.target.closest("input")) {
+      return;
+    }
+    function finir(evenement) {
+      if (evenement.pointerId !== depart.pointerId) {
+        return;
+      }
+      window.removeEventListener("pointerup", finir);
+      window.removeEventListener("pointercancel", finir);
+      const x = evenement.clientX - depart.clientX;
+      const y = evenement.clientY - depart.clientY;
+      let sens = "";
+      if (Math.abs(x) > BALAYAGE && Math.abs(x) > Math.abs(y) * 1.4) {
+        sens = x > 0 ? "droite" : "gauche";
+      } else if (Math.abs(y) > BALAYAGE && Math.abs(y) > Math.abs(x) * 1.4) {
+        sens = y > 0 ? "bas" : "haut";
+      }
+      if (evenement.type === "pointerup" && actions[sens]) {
+        bloquerLeClic(element);
+        actions[sens]();
+      }
+    }
+    window.addEventListener("pointerup", finir);
+    window.addEventListener("pointercancel", finir);
   });
 }
 
@@ -88,14 +163,15 @@ function suivre(ligne, depart) {
   window.addEventListener("pointermove", bouger);
   window.addEventListener("pointerup", surFin);
   window.addEventListener("pointercancel", surFin);
+  return () => finir(false);
 }
 
-/** Relâcher après un geste ne doit pas lancer le titre. */
-function bloquerLeClic(ligne) {
+/** Relâcher après un geste ne doit rien déclencher (lancer le titre, par exemple). */
+export function bloquerLeClic(element) {
   function bloquer(evenement) {
     evenement.preventDefault();
-    evenement.stopPropagation();
+    evenement.stopImmediatePropagation();
   }
-  ligne.addEventListener("click", bloquer, { capture: true, once: true });
-  setTimeout(() => ligne.removeEventListener("click", bloquer, { capture: true }), 350);
+  element.addEventListener("click", bloquer, { capture: true, once: true });
+  setTimeout(() => element.removeEventListener("click", bloquer, { capture: true }), 350);
 }

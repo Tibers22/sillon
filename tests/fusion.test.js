@@ -69,6 +69,15 @@ test("la vidéo trouvée sur un appareil et le fichier importé sur l'autre sont
   verifierSymetrie(mac, iphone);
 });
 
+test("un fichier effacé d'un appareil n'est plus annoncé à l'autre", () => {
+  const mac = exemple();
+  const iphone = exemple();
+  mac.titres.t1.f = { e: "hash", m: 5 };
+  iphone.titres.t1.f = { e: "", m: 8 };
+  assert.equal(fusionner(mac, iphone).titres.t1.f.e, "");
+  verifierSymetrie(mac, iphone);
+});
+
 test("deux ajouts différents à la même playlist sont gardés", () => {
   const mac = exemple();
   const iphone = exemple();

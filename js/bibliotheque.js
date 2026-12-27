@@ -107,6 +107,11 @@ function modifie(nom, id) {
   signaler("a-synchroniser");
 }
 
+/** Vrai si un des appareils de la personne a le fichier audio de ce titre. */
+export function aUnFichier(element) {
+  return Boolean(element.f && element.f.e);
+}
+
 /**
  * Ce qui part dans le dépôt privé. Les titres seulement écoutés depuis une recherche
  * (ni coup de cœur, ni playlist, ni fichier) restent sur l'appareil.
@@ -120,7 +125,7 @@ export function donneesASynchroniser() {
   }
   const titres = {};
   for (const [id, element] of Object.entries(donnees.titres)) {
-    if (utiles.has(id) || element.f) {
+    if (utiles.has(id) || aUnFichier(element)) {
       titres[id] = element;
     }
   }
@@ -358,9 +363,12 @@ export function confirmerVideo(id, { sure = null, note = 0, officielle = null } 
   modifie("titre", id);
 }
 
+/** Empreinte vide : plus de fichier pour ce titre. */
 export function definirFichier(id, empreinte) {
-  donnees.titres[id].f = { e: empreinte, m: Date.now() };
-  modifie("fichier", id);
+  if (donnees.titres[id]) {
+    donnees.titres[id].f = { e: empreinte, m: Date.now() };
+    modifie("fichier", id);
+  }
 }
 
 export function tousLesTitres() {
@@ -408,7 +416,7 @@ export function titresUtilises() {
     }
   }
   for (const [id, element] of Object.entries(donnees.titres)) {
-    if (element.f) {
+    if (aUnFichier(element)) {
       resultat.add(id);
     }
   }
@@ -581,6 +589,41 @@ export function remettreDansPlaylist(idPlaylist, id, position) {
   cible.ordre.splice(position, 0, id);
   cible.mOrdre = maintenant;
   modifie("playlist", idPlaylist);
+}
+
+/** Retire un titre des coups de cœur, de toutes les playlists et des titres qui ont un fichier. Renvoie de quoi annuler. */
+export function supprimerTitre(id) {
+  const places = [];
+  for (const playlist of playlists()) {
+    const position = titresDePlaylist(playlist.id).indexOf(id);
+    if (position >= 0) {
+      places.push({ playlist: playlist.id, position });
+      retirerDePlaylist(playlist.id, id);
+    }
+  }
+  const coeur = estCoupDeCoeur(id);
+  if (coeur) {
+    retirerCoeurs([id]);
+  }
+  const fichier = aUnFichier(donnees.titres[id]) ? donnees.titres[id].f.e : "";
+  if (fichier) {
+    definirFichier(id, "");
+  }
+  modifie("titre", id);
+  return { places, coeur, fichier };
+}
+
+export function retablirTitre(id, { places, coeur, fichier }) {
+  for (const { playlist, position } of places) {
+    remettreDansPlaylist(playlist, id, position);
+  }
+  if (coeur) {
+    retablirCoeurs([id]);
+  }
+  if (fichier) {
+    definirFichier(id, fichier);
+  }
+  modifie("titre", id);
 }
 
 export function reordonnerPlaylist(idPlaylist, nouvelOrdre) {

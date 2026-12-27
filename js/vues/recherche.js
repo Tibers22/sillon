@@ -32,7 +32,7 @@ const TYPES = {
 
 export function vueRecherche() {
   const champ = creer("input", {
-    type: "search", placeholder: "Titre, artiste ou album", "aria-label": "Rechercher de la musique",
+    type: "search", placeholder: "Titre ou artiste", "aria-label": "Rechercher de la musique",
     autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "search", value: memoire.texte,
     oninput: () => surSaisie(),
   });
@@ -316,7 +316,7 @@ export function vuePlaylistYoutube(id) {
   const resume = creer("p", { classe: "secondaire", texte: "Chargement…" });
   const boutons = creer("div", { classe: "boutons" });
   const zone = creer("div", { classe: "resultats" });
-  const noeud = creer("div", { classe: "page" }, lienRetour(), nom, resume, boutons, zone);
+  const noeud = creer("div", { classe: "page" }, nom, resume, boutons, zone);
   let informations = null;
 
   async function charger() {
@@ -357,7 +357,7 @@ export function vueArtisteYoutube(id, nomArtiste) {
   const bouton = creer("button", { type: "button", classe: "bouton", onclick: chargerPopulaires }, "Voir les titres les plus écoutés (1 recherche)");
   populaires.append(bouton);
   const photo = creer("div", { classe: "fiche-photo" }, etiquette(nomArtiste));
-  const noeud = creer("div", { classe: "page" }, lienRetour(),
+  const noeud = creer("div", { classe: "page" },
     creer("header", { classe: "fiche-tete" }, photo, creer("div", { classe: "fiche-textes" },
       creer("h1", { texte: nomArtiste.replace(/ - Topic$/, "") }), creer("p", { classe: "secondaire", texte: "Sur YouTube" }))),
     populaires,
@@ -399,8 +399,4 @@ export function vueArtisteYoutube(id, nomArtiste) {
   }).catch((erreur) => albums.replaceChildren(messageErreur(erreur)));
 
   return { noeud, titre: nomArtiste };
-}
-
-function lienRetour() {
-  return creer("a", { classe: "retour", href: "#/recherche" }, icone("retour"), "Recherche");
 }

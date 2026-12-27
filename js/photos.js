@@ -10,7 +10,7 @@ import * as bibliotheque from "./bibliotheque.js";
 import * as artistes from "./artistes.js";
 import * as youtube from "./youtube.js";
 import * as synchro from "./synchro.js";
-import { creer, etiquette } from "./interface.js";
+import { creer, etiquette, icone } from "./interface.js";
 import { compacter, espacer, nomsDeGroupes } from "./outils.js";
 
 const DUREE = 25 * 24 * 3600 * 1000; // YouTube demande de rafraîchir ses données avant 30 jours
@@ -115,6 +115,24 @@ function marquer(element, cle, nom, grande) {
 export function portraitDuTitre(titre) {
   const nom = nomsDeGroupes(titre.a)[0] || titre.a || "";
   return portrait(artistes.cleArtiste(nom), nom);
+}
+
+/** Image d'une playlist : ses quatre premiers artistes, ou le premier s'ils sont moins de quatre. */
+export function mosaique(ids) {
+  const noms = new Map();
+  for (const id of ids) {
+    const nom = nomsDeGroupes(bibliotheque.titre(id).a)[0] || "";
+    const cle = artistes.cleArtiste(nom);
+    if (nom !== "" && !noms.has(cle)) {
+      noms.set(cle, nom);
+    }
+    if (noms.size === 4) {
+      break;
+    }
+  }
+  const complete = noms.size === 4;
+  const cases = [...noms].slice(0, complete ? 4 : 1).map(([cle, nom]) => portrait(cle, nom));
+  return creer("span", { classe: "mosaique" + (complete ? "" : " seule"), "aria-hidden": "true" }, cases.length > 0 ? cases : icone("bibliotheque"));
 }
 
 /** Remplace partout à l'écran la photo d'un artiste qui vient de changer. */

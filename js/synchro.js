@@ -268,7 +268,9 @@ export async function lireFichier(chemin) {
 async function passe() {
   for (let essai = 1; essai <= 4; essai++) {
     await lireEnLigne();
-    bibliotheque.integrer(derniereDistante);
+    // Une copie : sinon un titre modifié ici le serait aussi dans la version en ligne gardée en mémoire,
+    // et la différence ne se verrait plus.
+    bibliotheque.integrer(structuredClone(derniereDistante));
     const fusion = fusionner(derniereDistante, bibliotheque.donneesASynchroniser());
     const ici = serialiser(fusion);
     if (ici === serialiser(derniereDistante)) {

@@ -165,10 +165,12 @@ export async function lire(idVideo, depart = 0) {
 export function reprendre() {
   if (lecteur) {
     lecteur.playVideo();
+    surveillerDepart(videoActuelle);
   }
 }
 
 export function pause() {
+  clearInterval(minuteurDepart);
   if (lecteur) {
     lecteur.pauseVideo();
   }

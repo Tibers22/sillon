@@ -18,7 +18,6 @@ export function vueImporter() {
   const zoneSource = creer("div", { classe: "bloc" });
   const zoneResultat = creer("div", { classe: "bloc" });
   const noeud = creer("div", { classe: "page reglages importer" },
-    creer("a", { classe: "retour", href: "#/reglages" }, icone("retour"), "Réglages"),
     creer("h1", { texte: "Importer" }), segments, zoneSource, zoneResultat);
 
   function rendreSegments() {

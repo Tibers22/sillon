@@ -159,7 +159,6 @@ export function vueAlbum(cle) {
   const image = creer("div", { classe: "fiche-pochette" });
   const zone = creer("div", { classe: "zone-liste" });
   const noeud = creer("div", { classe: "page" },
-    creer("a", { classe: "retour", href: "#/albums" }, icone("retour"), "Albums"),
     creer("header", { classe: "fiche-tete" }, image,
       creer("div", { classe: "fiche-textes" },
         creer("h1", { texte: premier.nom }),

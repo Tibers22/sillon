@@ -11,12 +11,15 @@ import * as associer from "./associer.js";
 import * as platine from "./platine.js";
 import * as photos from "./photos.js";
 import * as gestes from "./gestes.js";
+import { situer } from "./navigation.js";
+import { creerBarre } from "./barre.js";
 import { lire, ecouterEffacement } from "./base.js";
 import { creer, icone, annoncer, feuilleOuverte } from "./interface.js";
 import { actualiserCoeurs, actualiserLignes, actualiserTitre } from "./composants.js";
 import { vueAccueil } from "./vues/accueil.js";
 import { vueRecherche, vuePlaylistYoutube, vueArtisteYoutube } from "./vues/recherche.js";
-import { vueBibliotheque, vueCoeurs, vuePlaylist, vueFichiers, pageIntrouvable, nouvellePlaylist } from "./vues/listes.js";
+import { vueBibliotheque, vueCoeurs, vuePlaylist, pageIntrouvable, nouvellePlaylist } from "./vues/listes.js";
+import { vueHorsLigne } from "./vues/horsligne.js";
 import { vueArtistes, vueArtiste } from "./vues/artistes.js";
 import { vueAlbums, vueAlbum } from "./vues/albums.js";
 import { vueEcoutes } from "./vues/ecoutes.js";
@@ -29,7 +32,10 @@ appliquerTheme();
 const contenu = document.getElementById("contenu");
 let vue = null;
 let routeActuelle = "";
-const defilements = new Map();
+let rangActuel = 0;
+const defilements = new Map(); // rang dans l'historique, ou adresse d'un onglet -> défilement
+
+history.scrollRestoration = "manual";
 
 /* ---------- Pages ---------- */
 
@@ -41,8 +47,19 @@ const PAGES = [
   { adresse: "#/artistes", nom: "Artistes", icone: "artiste", surOrdinateur: true },
   { adresse: "#/albums", nom: "Albums", icone: "album", surOrdinateur: true },
   { adresse: "#/ecoutes", nom: "Mes écoutes", icone: "horloge", surOrdinateur: true },
-  { adresse: "#/fichiers", nom: "Fichiers", icone: "appareil", surOrdinateur: true },
+  { adresse: "#/fichiers", nom: "Hors ligne", icone: "appareil", surOrdinateur: true },
   { adresse: "#/reglages", nom: "Réglages", icone: "reglages" },
+];
+
+// Pages secondaires : où mène « retour » quand il n'y a pas de page précédente. Sur le Mac, celles
+// qui sont dans la colonne de gauche n'en ont pas besoin.
+const SECONDAIRES = [
+  { route: /^#\/(coeurs|artistes|albums|ecoutes|fichiers)$/, parent: "#/bibliotheque", telephone: true },
+  { route: /^#\/playlist\//, parent: "#/bibliotheque" },
+  { route: /^#\/artiste\//, parent: "#/artistes" },
+  { route: /^#\/album\//, parent: "#/albums" },
+  { route: /^#\/(a-verifier|importer)/, parent: "#/reglages" },
+  { route: /^#\/youtube\//, parent: "#/recherche" },
 ];
 
 function creerVue(route) {
@@ -82,7 +99,7 @@ function creerVue(route) {
     return vueImporter();
   }
   if (page === "fichiers") {
-    return vueFichiers();
+    return vueHorsLigne();
   }
   if (page === "reglages") {
     return vueReglages();
@@ -99,6 +116,15 @@ function creerVue(route) {
   return pageIntrouvable("");
 }
 
+/** Les longues listes s'affichent par morceaux : il faut d'abord assez de lignes pour descendre jusque-là. */
+function retrouverPlace(place) {
+  const liste = contenu.querySelector(".zone-liste .liste");
+  if (liste && liste.afficherJusqua && place > 0) {
+    liste.afficherJusqua(Math.ceil((place + window.innerHeight) / 60));
+  }
+  window.scrollTo(0, place);
+}
+
 function naviguer() {
   const route = location.hash || "#/";
   if (route === routeActuelle) {
@@ -106,21 +132,29 @@ function naviguer() {
   }
   if (route === "#contenu") {
     // Lien « Aller au contenu » : on reste sur la même page.
-    history.replaceState(null, "", routeActuelle);
+    history.replaceState({ rang: rangActuel }, "", routeActuelle);
     contenu.focus();
     return;
   }
+  defilements.set(rangActuel, window.scrollY);
   defilements.set(routeActuelle, window.scrollY);
   platine.refermerSansRetour();
   if (vue && vue.detruire) {
     vue.detruire();
   }
   const premiere = routeActuelle === "";
+  const { rang, nouvelle } = situer(premiere);
+  rangActuel = rang;
   routeActuelle = route;
   vue = creerVue(route);
-  contenu.replaceChildren(vue.noeud);
+  const secondaire = SECONDAIRES.find((page) => page.route.test(route));
+  contenu.replaceChildren(...(secondaire ? [creerBarre(secondaire.parent, secondaire.telephone)] : []), vue.noeud);
+  contenu.classList.toggle("avec-barre", Boolean(secondaire));
+  contenu.classList.toggle("barre-telephone", Boolean(secondaire && secondaire.telephone));
   document.title = vue.titre === "Accueil" ? "Sillon" : vue.titre + " | Sillon";
-  window.scrollTo(0, defilements.get(route) || 0);
+  // En revenant sur ses pas ou sur un onglet, on retrouve sa place. Une page qu'on vient d'ouvrir commence en haut.
+  const place = nouvelle ? (secondaire ? 0 : defilements.get(route)) : defilements.get(rang);
+  retrouverPlace(place || 0);
   if (!premiere) {
     contenu.focus({ preventScroll: true });
   }
@@ -128,6 +162,14 @@ function naviguer() {
     vue.surOuverture();
   }
   rendreNavigation();
+}
+
+/** Toucher l'onglet de la page déjà affichée remonte en haut. */
+function remonter(evenement) {
+  if (evenement.currentTarget.getAttribute("href") === routeActuelle) {
+    evenement.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 
 function rendreNavigation() {
@@ -140,7 +182,7 @@ function rendreNavigation() {
       || (page.adresse === "#/albums" && routeActuelle.startsWith("#/album/"))
       || (page.surTelephone && /^#\/(coeurs|playlist|fichiers|artiste|album|ecoutes)/.test(routeActuelle));
     return creer("li", { classe: (page.surTelephone ? "sur-telephone " : "") + (page.surOrdinateur ? "sur-ordinateur" : "") },
-      creer("a", { href: page.adresse, "aria-current": active ? "page" : null }, icone(page.icone), creer("span", { texte: page.nom })));
+      creer("a", { href: page.adresse, "aria-current": active ? "page" : null, onclick: remonter }, icone(page.icone), creer("span", { texte: page.nom })));
   }));
 
   const liste = document.getElementById("nav-playlists");
@@ -170,7 +212,7 @@ function brancherEvenements() {
       if (type === "coeur") {
         actualiserCoeurs(id);
       }
-      if (type === "titre") {
+      if (type === "titre" || type === "fichier") {
         actualiserTitre(id);
       }
       if (type === "playlist" || type === "tout") {
@@ -183,6 +225,7 @@ function brancherEvenements() {
     annoncer("Sillon n'arrive plus à enregistrer sur cet appareil. Libère de la place.");
   });
   fichiers.evenements.addEventListener("changement", () => transmettre("fichier"));
+  bibliotheque.evenements.addEventListener("tout", fichiers.signaler);
   associer.evenements.addEventListener("preparation", () => transmettre("preparation"));
   photos.evenements.addEventListener("photo", (evenement) => photos.actualiser(evenement.detail.cle));
   monmix.evenements.addEventListener("changement", () => transmettre("lecteur"));
@@ -226,8 +269,14 @@ function brancherEvenements() {
 }
 
 function surConnexion() {
+  const etaitHorsLigne = document.body.classList.contains("hors-ligne");
   document.body.classList.toggle("hors-ligne", !navigator.onLine);
   actualiserLignes();
+  if (!navigator.onLine && !etaitHorsLigne) {
+    const nombre = fichiers.titresLocaux().length;
+    annoncer("Tu es hors connexion.", nombre > 0 && routeActuelle !== "#/fichiers"
+      ? { libelle: "Écouter hors ligne", faire: () => { location.hash = "#/fichiers"; } } : null);
+  }
 }
 
 /** Raccourcis du Mac : espace, flèches, L (cœur), / (recherche). */
@@ -270,7 +319,7 @@ async function demarrer() {
   const emplacementVideo = platine.installer();
   await lecteur.installer(document.getElementById("son"), emplacementVideo);
 
-  const aGarder = new Set([...lecteur.etat.file, ...lecteur.titresRecents(), ...monmix.etat.ids]);
+  const aGarder = new Set([...lecteur.etat.file, ...lecteur.titresRecents(), ...monmix.etat.ids, ...fichiers.titresLocaux()]);
   bibliotheque.oublierTitresInutiles(aGarder);
 
   brancherEvenements();

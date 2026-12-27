@@ -13,7 +13,7 @@ import { garderAllume } from "./ecran.js";
 import { melanger } from "./mix.js";
 import { temporiser } from "./outils.js";
 
-/** Événements : « etat » (titre, lecture, file) et « temps » (position). */
+/** Événements : « etat » (titre, lecture, file), « temps » (position) et « annonce » (un message pour la personne). */
 export const evenements = new EventTarget();
 
 export const etat = {
@@ -44,6 +44,7 @@ let ecouteNotee = false;
 let suivantPrepare = null; // { place, ouvert } : prochain fichier déjà prêt
 let rechercheAnticipee = 0;
 let lisaitAvantMasquage = false;
+let videoVoulue = ""; // titre dont la personne veut voir la vidéo alors que son fichier est sur l'appareil
 
 function signaler(nom) {
   evenements.dispatchEvent(new Event(nom));
@@ -160,7 +161,10 @@ async function demarrer(place, depart = 0) {
   ordre.placer(etat, place); // tout de suite : la file vient peut-être de changer
   ecouteNotee = false;
   prolongerLeMix();
-  const empreinte = fichiers.empreinteLocale(id);
+  if (videoVoulue !== id) {
+    videoVoulue = "";
+  }
+  const empreinte = videoVoulue === id ? null : fichiers.empreinteLocale(id);
 
   try {
     if (empreinte) {
@@ -210,7 +214,36 @@ async function demarrer(place, depart = 0) {
   }
 }
 
+/** Passe du fichier à la vidéo du même titre, ou l'inverse, au même endroit. Le titre suivant reprend son fichier. */
+export function changerDeVersion() {
+  const id = titreActuel();
+  const dejaNotee = ecouteNotee;
+  videoVoulue = videoVoulue === id ? "" : id;
+  demarrer(etat.index, etat.position);
+  ecouteNotee = dejaNotee; // c'est la même écoute
+}
+
+/** L'autre version proposée pour le titre en cours : « video » pour un fichier, « fichier » pour une vidéo, ou rien. */
+export function autreVersion() {
+  const id = titreActuel();
+  if (!id || !fichiers.empreinteLocale(id)) {
+    return "";
+  }
+  if (etat.source === "youtube") {
+    return "fichier";
+  }
+  const { yt } = bibliotheque.titre(id);
+  const trouvable = yt && (yt.v || yt.vide) ? Boolean(yt.v) : youtube.clePresente();
+  return navigator.onLine && trouvable ? "video" : "";
+}
+
 function echec(erreur) {
+  if (videoVoulue !== "" && videoVoulue === titreActuel()) {
+    // La vidéo demandée ne marche pas : le fichier reprend.
+    evenements.dispatchEvent(new CustomEvent("annonce", { detail: erreur.message }));
+    changerDeVersion();
+    return;
+  }
   if (erreur.name === "NotAllowedError") {
     changer({ statut: "pause", message: "Appuie sur lecture pour lancer le son." });
     return;
@@ -253,8 +286,14 @@ export function basculer() {
   if (etat.source === "fichier") {
     son.reprendre().catch(echec);
   } else {
-    video.reprendre();
+    reprendreVideo();
   }
+}
+
+/** Dans un bandeau réduit, la vidéo en pause est cachée : elle redevient visible avant de jouer. */
+function reprendreVideo() {
+  changer({ statut: "chargement" });
+  video.reprendre();
 }
 
 function trouverSuivant(depuis) {
@@ -465,6 +504,23 @@ export function retirerDeLaFile(place) {
   fileModifiee();
 }
 
+/** Le titre quitte la bibliothèque : il quitte aussi la suite. S'il est en train de jouer, le suivant commence. */
+export function oublier(id) {
+  for (let place = etat.file.length - 1; place > etat.index; place--) {
+    if (etat.file[place] === id) {
+      ordre.retirer(etat, place);
+    }
+  }
+  fileModifiee();
+  if (titreActuel() === id && etat.statut !== "pause") {
+    if (trouverSuivant(etat.index + 1) >= 0) {
+      suivant();
+    } else {
+      mettreEnPause();
+    }
+  }
+}
+
 export function viderLaFile() {
   ordre.vider(etat);
   fileModifiee();
@@ -484,7 +540,8 @@ export function rejouer() {
 export function choisirVideo(id, idVideo) {
   bibliotheque.definirVideo(id, idVideo, { choisie: true });
   if (titreActuel() === id) {
-    demarrer(etat.index);
+    videoVoulue = fichiers.empreinteLocale(id) ? id : "";
+    demarrer(etat.index, etat.source === "fichier" ? etat.position : 0);
   }
 }
 
@@ -592,7 +649,7 @@ async function videoIllisible({ code, video: idVideo }) {
     echec(new Error("Aucune vidéo lisible pour ce titre. Essaie « Changer de vidéo »."));
     return;
   }
-  demarrer(etat.index);
+  demarrer(etat.index, videoVoulue === id ? etat.position : 0);
 }
 
 function surTemps(position, duree) {
@@ -631,7 +688,7 @@ function surVisibilite() {
   }
   // iOS met la vidéo en pause quand on quitte l'app : on la relance au retour.
   if (surMobile && lisaitAvantMasquage && etat.source === "youtube" && etat.statut !== "lecture") {
-    video.reprendre();
+    reprendreVideo();
   }
   lisaitAvantMasquage = false;
   majVerrouEcran();
