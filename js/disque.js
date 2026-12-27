@@ -6,7 +6,7 @@
 import { creer } from "./interface.js";
 import { portraitDuTitre } from "./photos.js";
 import { evenements as theme } from "./theme.js";
-import { empreinteTexte } from "./outils.js";
+import { empreinteTexte, pluriel } from "./outils.js";
 
 const BORD = 0.965;
 const FIN_DES_SILLONS = 0.4;
@@ -59,7 +59,7 @@ export class Disque {
     this.titres = titres;
     this.survol = -1;
     this.dernierRayon = -1;
-    this.element.setAttribute("aria-label", "Disque de " + titres.length + " titres");
+    this.element.setAttribute("aria-label", "Disque de " + pluriel(titres.length, "titre"));
     this.dessinerCentre();
     this.dessiner();
   }

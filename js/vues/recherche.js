@@ -221,8 +221,9 @@ export function vueRecherche() {
   return {
     noeud, titre: "Recherche",
     surOuverture() {
-      if (memoire.aLancer) {
-        memoire.aLancer = false;
+      const aLancer = memoire.aLancer && memoire.texte !== "";
+      memoire.aLancer = false;
+      if (aLancer) {
         chercherEnLigne();
         return;
       }
