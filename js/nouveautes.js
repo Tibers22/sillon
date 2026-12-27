@@ -113,7 +113,7 @@ export function sortiesRecentes() {
     }
   }
   resultat.sort((a, b) => (a.nom < b.nom ? -1 : 1));
-  return apple.sansDoublons(resultat); // du plus récent au plus ancien, puis par nom
+  return apple.sansSinglesRepetes(apple.sansDoublons(resultat)); // du plus récent au plus ancien, puis par nom
 }
 
 function lireFiche(id, { n, a, d, g, l, c, p }) {

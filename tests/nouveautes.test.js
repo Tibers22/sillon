@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { separerArtistes, sansDoublons, sortiesDesArtistes } from "../js/apple.js";
+import { separerArtistes, sansDoublons, sansSinglesRepetes, sortiesDesArtistes } from "../js/apple.js";
 import { bibliothequeVide, fusionner, serialiser, lireBibliotheque } from "../js/fusion.js";
 
 test("les artistes d'un disque sont séparés par des virgules, sans couper les duos connus", () => {
@@ -20,6 +20,17 @@ test("une sortie en deux versions n'apparaît qu'une fois, dans sa version d'ori
     sortie("5", "Caravane", "2026-12-22"), sortie("6", "Vol 120", "2026-12-01", { artiste: "Fado" }),
   ]);
   assert.deepEqual(liste.map(({ id }) => id), ["5", "3", "2", "6"], "la plus récente d'abord ; à la même date, l'ordre reçu");
+});
+
+test("un single qui figure sur un album de la liste n'est pas répété", () => {
+  const sortie = (id, genre, cles, ...titres) => ({ id, genre, cles, pistes: titres.map((t) => ({ t })) });
+  const liste = sansSinglesRepetes([
+    sortie("album", "album", ["ora"], "La comète", "Caravane (feat. Lune)", "Tandem"),
+    sortie("repris", "single", ["ora"], "Caravane"), sortie("remix", "single", ["ora"], "Caravane (Remix)"),
+    sortie("autre artiste", "single", ["fado"], "La comète"), sortie("duo", "single", ["fado", "ora"], "Tandem (feat. Fado)"),
+    sortie("deux titres", "single", ["ora"], "Tandem", "Inédit"), sortie("sans titres", "single", ["ora"]),
+  ]);
+  assert.deepEqual(liste.map(({ id }) => id), ["album", "remix", "autre artiste", "deux titres", "sans titres"]);
 });
 
 test("les sorties sont rendues à leur artiste, sans les compilations", async () => {

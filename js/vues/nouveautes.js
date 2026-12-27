@@ -117,6 +117,7 @@ export function vueNouveautes() {
   const noeud = creer("div", { classe: "page" }, creer("h1", { texte: "Nouveautés" }), resume, boutons, segments, statut, zone,
     creer("p", { classe: "secondaire petit credit" }, "Noms et dates : ", creer("a", { href: "https://music.apple.com/fr/new", target: "_blank", rel: "noopener", texte: "catalogue d'Apple" }), ". Images et musique : YouTube."));
   const contexte = { type: "nouveautes", nom: "Nouveautés" };
+  const sansSortie = vide("Aucune sortie depuis deux mois.");
 
   function menu(evenement) {
     ouvrirMenu(evenement.currentTarget, "Nouveautés", [
@@ -169,8 +170,7 @@ export function vueNouveautes() {
       return;
     }
     if (rien) {
-      const { enCours, erreur } = nouveautes.travail;
-      zone.replaceChildren(enCours || erreur ? "" : vide("Aucune sortie depuis deux mois."));
+      zone.replaceChildren(sansSortie);
       return;
     }
     const groupes = new Map();
@@ -183,7 +183,9 @@ export function vueNouveautes() {
   }
 
   function rendreStatut() {
-    statut.textContent = insecables(phraseDuTravail());
+    const phrase = phraseDuTravail();
+    statut.textContent = insecables(phrase);
+    sansSortie.hidden = phrase !== ""; // on ne sait pas encore
   }
 
   const rendreBientot = temporiser(rendre, 400);

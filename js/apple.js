@@ -176,6 +176,18 @@ export function sansDoublons(sorties) {
   return [...uniques.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
+/** Un album sort souvent en même temps que plusieurs de ses singles : l'album suffit. */
+export function sansSinglesRepetes(sorties) {
+  const surUnAlbum = new Set();
+  const cleDe = (artiste, titre) => artiste + "|" + compacter(sansInvites(titre));
+  for (const { genre, cles, pistes } of sorties) {
+    for (const cle of genre === "single" ? [] : cles) {
+      pistes.forEach(({ t }) => surUnAlbum.add(cleDe(cle, t)));
+    }
+  }
+  return sorties.filter(({ genre, cles, pistes }) => genre !== "single" || pistes.length === 0 || !pistes.every(({ t }) => cles.some((cle) => surUnAlbum.has(cleDe(cle, t)))));
+}
+
 /** Titres de ces sorties, dans l'ordre du disque : Map(identifiant de la sortie -> [{ t, a, d }]). */
 export async function pistesDesSorties(ids, options) {
   return trierPistes(ids, await demander(adresse("/lookup", { id: ids.join(","), entity: "song", limit: 200 }), options));
