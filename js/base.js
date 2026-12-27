@@ -70,11 +70,22 @@ export function lire(magasin, cle) {
 
 let ecrituresBloquees = false;
 
+/** Annonce que l'écriture est complète : elle va au bout même si la page se ferme à cet instant. */
+function conclure(objets) {
+  if (objets.transaction.commit) {
+    objets.transaction.commit();
+  }
+}
+
 export function ecrire(magasin, cle, valeur) {
   if (ecrituresBloquees) {
     return Promise.resolve();
   }
-  return executer(magasin, "readwrite", (objets) => objets.put(valeur, cle));
+  return executer(magasin, "readwrite", function (objets) {
+    const demande = objets.put(valeur, cle);
+    conclure(objets);
+    return demande;
+  });
 }
 
 /**
@@ -89,6 +100,7 @@ export function modifier(magasin, cle, transformer) {
     const lecture = objets.get(cle);
     lecture.onsuccess = function () {
       objets.put(transformer(lecture.result), cle);
+      conclure(objets);
     };
   });
 }

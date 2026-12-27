@@ -6,7 +6,7 @@
 // noté avec « x: 1 », sinon l'autre appareil le ferait revenir.
 
 export function bibliothequeVide() {
-  return { version: 1, titres: {}, coeurs: {}, playlists: {}, artistes: {}, ecoutes: {}, recents: {}, reglages: {}, recherches: {} };
+  return { version: 1, titres: {}, coeurs: {}, playlists: {}, artistes: {}, sorties: {}, ecoutes: {}, recents: {}, reglages: {}, recherches: {} };
 }
 
 /** Garde l'élément modifié en dernier. En cas d'égalité, le choix est le même sur les deux appareils. */
@@ -51,21 +51,39 @@ function fusionnerTitre(a, b) {
 }
 
 /**
- * Un artiste a deux parties indépendantes : la photo choisie par la personne (« p » une image, « c » une
- * chaîne YouTube) et la chaîne que Sillon a trouvée tout seul (« a », ou « - » si sa recherche n'a rien donné).
+ * Un artiste a quatre parties indépendantes, chacune avec sa date :
+ * - la photo choisie par la personne (« p » une image, « c » une chaîne YouTube) ;
+ * - la chaîne YouTube que Sillon a trouvée tout seul (« a », ou « - » si sa recherche n'a rien donné) ;
+ * - son identifiant dans le catalogue d'Apple (« i », ou « - ») ;
+ * - le suivi de ses sorties (« s » vaut 1 ou 0, « n » est son nom, utile s'il n'est pas dans la bibliothèque).
  */
+const PARTIES_ARTISTE = [{ date: "m", champs: ["p", "c"] }, { date: "ma", champs: ["a"] }, { date: "mi", champs: ["i"] }, { date: "ms", champs: ["s", "n"] }];
+
 function fusionnerArtiste(a, b) {
   if (!a || !b) {
     return a || b;
   }
-  const choix = plusRecent({ p: a.p, c: a.c, m: a.m }, { p: b.p, c: b.c, m: b.m });
-  const trouvee = plusRecent({ a: a.a, m: a.ma }, { a: b.a, m: b.ma });
-  const resultat = { p: choix.p, c: choix.c, m: choix.m };
-  if (trouvee.a) {
-    resultat.a = trouvee.a;
-    resultat.ma = trouvee.m;
+  const resultat = {};
+  for (const { date, champs } of PARTIES_ARTISTE) {
+    const [ici, ailleurs] = [a, b].map((artiste) => (artiste[date] === undefined ? null : Object.fromEntries([...champs, date].map((champ) => [champ, artiste[champ]]))));
+    Object.assign(resultat, plusRecent(ici, ailleurs, date));
   }
   return resultat;
+}
+
+const JOURS_DE_SORTIES = 70;
+
+/** Dernières sorties des artistes suivis. Celles qui ont plus de 70 jours de retard sur la dernière disparaissent. */
+function fusionnerSorties(a, b) {
+  const sorties = new Map();
+  let derniere = 0;
+  for (const id of toutesLesCles(a, b)) {
+    const sortie = plusRecent((a || {})[id], (b || {})[id]);
+    sorties.set(id, sortie);
+    derniere = Math.max(derniere, Date.parse(sortie.d));
+  }
+  const limite = derniere - JOURS_DE_SORTIES * 24 * 3600 * 1000;
+  return Object.fromEntries([...sorties].filter(([, sortie]) => Date.parse(sortie.d) >= limite));
 }
 
 export function estActif(element) {
@@ -166,6 +184,7 @@ export function fusionner(a, b) {
   for (const cle of toutesLesCles(a.artistes, b.artistes)) {
     resultat.artistes[cle] = fusionnerArtiste((a.artistes || {})[cle], (b.artistes || {})[cle]);
   }
+  resultat.sorties = fusionnerSorties(a.sorties, b.sorties);
   resultat.ecoutes = fusionnerEcoutes(a.ecoutes, b.ecoutes);
   resultat.recents = fusionnerRecents(a.recents, b.recents);
   for (const cle of toutesLesCles(a.reglages, b.reglages)) {

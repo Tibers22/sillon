@@ -10,11 +10,14 @@ import * as youtube from "../youtube.js";
 import { Disque } from "../disque.js";
 import { creer, icone, annoncer, remplir } from "../interface.js";
 import { ligneTitre, listeTitres, vide } from "../composants.js";
+import * as nouveautes from "../nouveautes.js";
 import { tuileArtiste } from "./artistes.js";
-import { pluriel } from "../outils.js";
+import { tuileSortie } from "./nouveautes.js";
+import { pluriel, temporiser } from "../outils.js";
 
 const RECENTS_MONTRES = 5;
 const ARTISTES_MONTRES = 12;
+const SORTIES_MONTREES = 12;
 
 /** Vrai dans Safari sur iPhone, tant que l'app n'est pas ouverte depuis l'écran d'accueil. */
 function aInstaller() {
@@ -28,6 +31,7 @@ export function vueAccueil() {
   let petitsDisques = [];
   let elements = {};
   const aPreparer = creer("p", { classe: "a-preparer", hidden: true });
+  const zoneSorties = creer("section", { classe: "bloc", hidden: true });
 
   function descriptions(ids) {
     return ids.map((id) => ({ id, ...bibliotheque.titre(id) }));
@@ -55,10 +59,21 @@ export function vueAccueil() {
     if (ids.length === 0) {
       monmix.tirer();
     }
-    remplir(noeud, rendreMix(), aPreparer, rendreArtistes(), rendreRecents(), rendrePlaylists());
+    remplir(noeud, rendreMix(), aPreparer, zoneSorties, rendreArtistes(), rendreRecents(), rendrePlaylists());
     remplirMix();
     rendreAPreparer();
+    rendreSorties();
   }
+
+  /** Les dernières sorties des artistes suivis, sur une rangée. */
+  function rendreSorties() {
+    const sorties = nouveautes.sortiesRecentes();
+    zoneSorties.hidden = sorties.length === 0;
+    zoneSorties.replaceChildren(
+      creer("div", { classe: "section-tete" }, creer("h2", { texte: "Nouveautés" }), creer("a", { classe: "lien-tout", href: "#/nouveautes", texte: "Tout voir" })),
+      creer("ul", { classe: "bande-artistes bande-sorties" }, sorties.slice(0, SORTIES_MONTREES).map(tuileSortie)));
+  }
+  const rendreSortiesBientot = temporiser(rendreSorties, 600);
 
   /** Tant que des titres n'ont pas leur vidéo : un rappel d'une ligne, avec le lien pour continuer. */
   function rendreAPreparer() {
@@ -282,6 +297,8 @@ export function vueAccueil() {
         rendre();
       } else if (type === "preparation") {
         rendreAPreparer();
+      } else if (type === "sorties") {
+        rendreSortiesBientot();
       } else if (type === "coeur" && !disque) {
         rendre();
       } else if (type === "lecteur" && disque) {

@@ -10,12 +10,15 @@ import * as miseajour from "./miseajour.js";
 import * as associer from "./associer.js";
 import * as platine from "./platine.js";
 import * as photos from "./photos.js";
+import * as disques from "./disques.js";
+import * as nouveautes from "./nouveautes.js";
 import * as gestes from "./gestes.js";
 import { situer } from "./navigation.js";
 import { creerBarre } from "./barre.js";
 import { lire, ecouterEffacement } from "./base.js";
 import { creer, icone, annoncer, feuilleOuverte } from "./interface.js";
 import { actualiserCoeurs, actualiserLignes, actualiserTitre } from "./composants.js";
+import { pluriel } from "./outils.js";
 import { vueAccueil } from "./vues/accueil.js";
 import { vueRecherche, vuePlaylistYoutube, vueArtisteYoutube } from "./vues/recherche.js";
 import { vueBibliotheque, vueCoeurs, vuePlaylist, pageIntrouvable, nouvellePlaylist } from "./vues/listes.js";
@@ -23,6 +26,7 @@ import { vueHorsLigne } from "./vues/horsligne.js";
 import { vueArtistes, vueArtiste } from "./vues/artistes.js";
 import { vueAlbums, vueAlbum } from "./vues/albums.js";
 import { vueEcoutes } from "./vues/ecoutes.js";
+import { vueNouveautes, vueSortie, vueDiscographie, vueSuivis } from "./vues/nouveautes.js";
 import { vueAVerifier } from "./vues/verifier.js";
 import { vueImporter } from "./vues/importer.js";
 import { vueReglages } from "./vues/reglages.js";
@@ -43,6 +47,7 @@ const PAGES = [
   { adresse: "#/", nom: "Accueil", icone: "accueil" },
   { adresse: "#/recherche", nom: "Recherche", icone: "recherche" },
   { adresse: "#/bibliotheque", nom: "Bibliothèque", icone: "bibliotheque", surTelephone: true },
+  { adresse: "#/nouveautes", nom: "Nouveautés", icone: "nouveautes", surOrdinateur: true },
   { adresse: "#/coeurs", nom: "Coups de cœur", icone: "coeur", surOrdinateur: true },
   { adresse: "#/artistes", nom: "Artistes", icone: "artiste", surOrdinateur: true },
   { adresse: "#/albums", nom: "Albums", icone: "album", surOrdinateur: true },
@@ -54,7 +59,9 @@ const PAGES = [
 // Pages secondaires : où mène « retour » quand il n'y a pas de page précédente. Sur le Mac, celles
 // qui sont dans la colonne de gauche n'en ont pas besoin.
 const SECONDAIRES = [
-  { route: /^#\/(coeurs|artistes|albums|ecoutes|fichiers)$/, parent: "#/bibliotheque", telephone: true },
+  { route: /^#\/(nouveautes|coeurs|artistes|albums|ecoutes|fichiers)$/, parent: "#/bibliotheque", telephone: true },
+  { route: /^#\/(sortie|suivis)/, parent: "#/nouveautes" },
+  { route: /^#\/discographie\//, parent: "#/artistes" },
   { route: /^#\/playlist\//, parent: "#/bibliotheque" },
   { route: /^#\/artiste\//, parent: "#/artistes" },
   { route: /^#\/album\//, parent: "#/albums" },
@@ -94,6 +101,18 @@ function creerVue(route) {
   }
   if (page === "ecoutes") {
     return vueEcoutes();
+  }
+  if (page === "nouveautes") {
+    return vueNouveautes();
+  }
+  if (page === "sortie") {
+    return vueSortie(argument);
+  }
+  if (page === "discographie") {
+    return vueDiscographie(decodeURIComponent(argument || ""), decodeURIComponent(precision || ""));
+  }
+  if (page === "suivis") {
+    return vueSuivis();
   }
   if (page === "importer") {
     return vueImporter();
@@ -174,15 +193,20 @@ function remonter(evenement) {
 
 function rendreNavigation() {
   const nav = document.getElementById("nav-pages");
+  const nouvelles = nouveautes.nombreDeNouvelles();
   nav.replaceChildren(...PAGES.map(function (page) {
     const active = page.adresse === routeActuelle
       || (page.adresse === "#/recherche" && routeActuelle.startsWith("#/youtube/"))
       || (page.adresse === "#/reglages" && /^#\/(a-verifier|importer)/.test(routeActuelle))
-      || (page.adresse === "#/artistes" && routeActuelle.startsWith("#/artiste/"))
+      || (page.adresse === "#/artistes" && /^#\/(artiste|discographie)\//.test(routeActuelle))
       || (page.adresse === "#/albums" && routeActuelle.startsWith("#/album/"))
-      || (page.surTelephone && /^#\/(coeurs|playlist|fichiers|artiste|album|ecoutes)/.test(routeActuelle));
+      || (page.adresse === "#/nouveautes" && /^#\/(sortie|suivis)/.test(routeActuelle))
+      || (page.surTelephone && /^#\/(nouveautes|sortie|suivis|discographie|coeurs|playlist|fichiers|artiste|album|ecoutes)/.test(routeActuelle));
+    // Sur le Mac, le nombre de nouveautés. Sur l'iPhone, un point sur « Bibliothèque », qui y mène.
+    const duNeuf = (page.adresse === "#/nouveautes" || page.surTelephone) && nouvelles > 0;
     return creer("li", { classe: (page.surTelephone ? "sur-telephone " : "") + (page.surOrdinateur ? "sur-ordinateur" : "") },
-      creer("a", { href: page.adresse, "aria-current": active ? "page" : null, onclick: remonter }, icone(page.icone), creer("span", { texte: page.nom })));
+      creer("a", { href: page.adresse, "aria-current": active ? "page" : null, onclick: remonter }, icone(page.icone), creer("span", { texte: page.nom }),
+        duNeuf ? creer("span", { classe: "nombre", title: "Depuis ta dernière visite", texte: page.surTelephone ? pluriel(nouvelles, "nouveauté") : nouvelles }) : null));
   }));
 
   const liste = document.getElementById("nav-playlists");
@@ -206,7 +230,7 @@ function transmettre(type, id) {
 }
 
 function brancherEvenements() {
-  for (const type of ["coeur", "playlist", "titre", "artiste", "ecoute", "fichier", "tout", "reglage", "recherches"]) {
+  for (const type of ["coeur", "playlist", "titre", "artiste", "sorties", "ecoute", "fichier", "tout", "reglage", "recherches"]) {
     bibliotheque.evenements.addEventListener(type, function (evenement) {
       const id = evenement.detail.id;
       if (type === "coeur") {
@@ -215,7 +239,7 @@ function brancherEvenements() {
       if (type === "titre" || type === "fichier") {
         actualiserTitre(id);
       }
-      if (type === "playlist" || type === "tout") {
+      if (["playlist", "sorties", "tout", "reglage"].includes(type)) {
         rendreNavigation();
       }
       transmettre(type, id);
@@ -227,6 +251,7 @@ function brancherEvenements() {
   fichiers.evenements.addEventListener("changement", () => transmettre("fichier"));
   bibliotheque.evenements.addEventListener("tout", fichiers.signaler);
   associer.evenements.addEventListener("preparation", () => transmettre("preparation"));
+  nouveautes.evenements.addEventListener("changement", () => transmettre("nouveautes"));
   photos.evenements.addEventListener("photo", (evenement) => photos.actualiser(evenement.detail.cle));
   monmix.evenements.addEventListener("changement", () => transmettre("lecteur"));
 
@@ -316,6 +341,7 @@ async function demarrer() {
   await fichiers.charger();
   await monmix.charger();
   await photos.charger();
+  await nouveautes.charger();
   const emplacementVideo = platine.installer();
   await lecteur.installer(document.getElementById("son"), emplacementVideo);
 
@@ -338,8 +364,16 @@ async function demarrer() {
   const preparation = await lire("etat", "preparation");
   const active = preparation === undefined ? bibliotheque.nomAppareil() === "Mac" : preparation;
   associer.activerPreparation(active);
+  disques.reprendreVieillesVideos();
   await associer.verifierVieillesVideos().catch((erreur) => console.warn("Vérification des vidéos", erreur));
   photos.completer();
+  nouveautes.completer();
+  window.addEventListener("online", () => nouveautes.completer()); // sans effet si le dernier passage est récent
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      nouveautes.completer();
+    }
+  });
 }
 
 demarrer().catch(function (erreur) {

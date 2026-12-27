@@ -351,7 +351,7 @@ function rendreActions(id, titre) {
 /** Page de la playlist, de l'album ou de l'artiste en cours. Vide s'il n'y en a pas. */
 function adresseDuContexte() {
   const { type, id } = lecteur.etat.contexte;
-  const pages = { coeurs: "#/coeurs", fichiers: "#/fichiers", ailleurs: "#/fichiers", recents: "#/ecoutes", top: "#/ecoutes", verifier: "#/a-verifier", mix: "#/" };
+  const pages = { coeurs: "#/coeurs", fichiers: "#/fichiers", ailleurs: "#/fichiers", recents: "#/ecoutes", top: "#/ecoutes", nouveautes: "#/nouveautes", verifier: "#/a-verifier", mix: "#/" };
   if (type === "playlist") {
     return bibliotheque.playlist(id) ? "#/playlist/" + id : "";
   }
@@ -360,6 +360,9 @@ function adresseDuContexte() {
   }
   if (type === "album") {
     return artistes.album(id) ? artistes.adresseAlbum(id) : "";
+  }
+  if (type === "disque") {
+    return "#/sortie/" + id;
   }
   return pages[type] || "";
 }

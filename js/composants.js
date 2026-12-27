@@ -5,6 +5,7 @@ import * as artistes from "./artistes.js";
 import * as fichiers from "./fichiers.js";
 import * as lecteur from "./lecteur.js";
 import * as monmix from "./monmix.js";
+import * as nouveautes from "./nouveautes.js";
 import { portraitDuTitre } from "./photos.js";
 import { allerA } from "./navigation.js";
 import { creer, icone, boutonIcone, annoncer, ouvrirMenu, ouvrirFeuille, demanderTexte } from "./interface.js";
@@ -120,6 +121,59 @@ async function partager(id) {
       annoncer("Le partage n'a pas marché. Le lien : " + adresse);
     }
   }
+}
+
+const TITRES_PAR_LIEN = 50; // YouTube n'en accepte pas plus
+
+/** Envoie une playlist à quelqu'un : le lien l'ouvre sur YouTube, sans compte ni Sillon. */
+export async function envoyerPlaylist(nom, ids) {
+  const videos = [];
+  for (const id of ids) {
+    const { yt } = bibliotheque.titre(id);
+    if (yt && yt.v && !videos.includes(yt.v)) {
+      videos.push(yt.v);
+    }
+  }
+  if (videos.length === 0) {
+    annoncer("Aucun titre de cette playlist n'a encore sa vidéo.");
+    return;
+  }
+  const envoyees = videos.slice(0, TITRES_PAR_LIEN);
+  const lien = "https://www.youtube.com/watch_videos?video_ids=" + envoyees.join(",") + "&title=" + encodeURIComponent(nom);
+  const partiel = envoyees.length < ids.length ? " Il contient " + envoyees.length + " titres sur " + ids.length + "." : "";
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: nom, text: nom, url: lien });
+      annoncer("Lien partagé." + partiel);
+    } else {
+      await navigator.clipboard.writeText(lien);
+      annoncer("Lien copié : colle-le dans un message." + partiel);
+    }
+  } catch (erreur) {
+    if (erreur.name !== "AbortError") {
+      annoncer("Le partage n'a pas marché. Réessaie.");
+    }
+  }
+}
+
+/** « Suivre » un artiste : ses sorties arrivent dans Nouveautés. « nom » sert s'il n'est pas dans la bibliothèque. */
+export function boutonSuivre(cle, nom) {
+  const bouton = creer("button", {
+    type: "button", classe: "bouton bouton-suivre", "aria-label": "Suivre " + nom,
+    onclick: function () {
+      const suivi = !nouveautes.estSuivi(cle);
+      nouveautes.suivre(cle, suivi, nom);
+      montrer();
+      annoncer(suivi ? "Les sorties de " + nom + " seront dans Nouveautés." : "Les sorties de " + nom + " ne seront plus dans Nouveautés.");
+    },
+  });
+  function montrer() {
+    const suivi = nouveautes.estSuivi(cle);
+    bouton.setAttribute("aria-pressed", String(suivi));
+    bouton.replaceChildren(icone(suivi ? "valide" : "plus"), suivi ? "Suivi" : "Suivre");
+  }
+  montrer();
+  return bouton;
 }
 
 /** Ouvre la page de l'artiste, ou demande lequel quand il y en a plusieurs. */
@@ -259,9 +313,10 @@ function marques(id) {
  * Une ligne de liste. « complement » remplace la durée (nombre d'écoutes, par exemple).
  * « sansArtiste » : clé de l'artiste dont c'est la page ou le groupe, qu'il est inutile de répéter.
  * « selection » ({ ids, basculer }) : la ligne se coche au lieu de se lancer.
+ * « numero » : sa place sur le disque, montrée à la place de la photo.
  */
 export function ligneTitre(id, options = {}) {
-  const { surLecture, date = 0, retirer = null, poignee = false, complement = null, selection = null, sansArtiste = "" } = options;
+  const { surLecture, date = 0, retirer = null, poignee = false, complement = null, selection = null, sansArtiste = "", numero = 0 } = options;
   const titre = bibliotheque.titre(id);
   const enCours = lecteur.titreActuel() === id;
   const ligne = creer("li", { classe: "ligne", "data-titre": id });
@@ -270,7 +325,7 @@ export function ligneTitre(id, options = {}) {
   ligne.classList.toggle("injouable", !navigator.onLine && !fichiers.empreinteLocale(id));
 
   const principal = creer("button", { type: "button", classe: "ligne-principal", onclick: surLecture },
-    creer("span", { classe: "ligne-etiquette" }, portraitDuTitre(titre)),
+    creer("span", { classe: "ligne-etiquette" }, numero > 0 ? creer("span", { classe: "ligne-numero", texte: numero }) : portraitDuTitre(titre)),
     creer("span", { classe: "ligne-textes" },
       creer("span", { classe: "ligne-titre" }, creer("span", { classe: "tronque", texte: titre.t }), marques(id)),
       sansArtiste ? autresArtistes(titre, sansArtiste) : creer("span", { classe: "ligne-artiste tronque", texte: titre.a || "Artiste inconnu" })),
@@ -324,8 +379,9 @@ function rendreCochable(ligne, principal, id, selection) {
  * « entete(id, precedent) » peut renvoyer un titre de groupe à placer avant la ligne.
  * « sansArtiste » : voir ligneTitre ; « principal » quand les titres sont groupés par artiste.
  * « lecture » : les titres joués à la suite, quand la liste n'en montre qu'une partie.
+ * « numeros » : numéroter les titres, pour un disque.
  */
-export function listeTitres(ids, contexte, { dates = null, retirer = null, surDeplacement = null, entete = null, complement = null, selection = null, sansArtiste = "", lecture = ids } = {}) {
+export function listeTitres(ids, contexte, { dates = null, retirer = null, surDeplacement = null, entete = null, complement = null, selection = null, sansArtiste = "", lecture = ids, numeros = false } = {}) {
   const liste = creer("ol", { classe: "liste" });
   if (dates) {
     liste.classList.add("avec-dates");
@@ -352,6 +408,7 @@ export function listeTitres(ids, contexte, { dates = null, retirer = null, surDe
         poignee: Boolean(surDeplacement),
         complement: complement ? complement(id) : null,
         selection,
+        numero: numeros ? i + 1 : 0,
         sansArtiste: sansArtiste === "principal" ? artistes.clesDuTitre(bibliotheque.titre(id))[0] : sansArtiste,
       }));
     }
@@ -463,7 +520,7 @@ export function boutonsLecture(ids, contexte) {
   const vide = ids.length === 0;
   return creer("div", { classe: "boutons" },
     creer("button", { type: "button", classe: "bouton principal", "data-lire": "", disabled: vide, onclick: () => lecteur.jouerListe(ids, Math.max(0, ids.findIndex((id) => lecteur.lisible(id))), contexte, { dansLOrdre: true }) }, icone("lire"), "Lire"),
-    creer("button", { type: "button", classe: "bouton bouton-aleatoire", disabled: vide, onclick: () => lecteur.jouerEnAleatoire(ids, contexte) }, icone("aleatoire"), creer("span", { texte: "Aléatoire" })));
+    ids.length === 1 ? null : creer("button", { type: "button", classe: "bouton bouton-aleatoire", disabled: vide, onclick: () => lecteur.jouerEnAleatoire(ids, contexte) }, icone("aleatoire"), creer("span", { texte: "Aléatoire" })));
 }
 
 export function dureeTotale(ids) {

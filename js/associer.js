@@ -38,6 +38,13 @@ export async function videoPour(id) {
 }
 
 async function trouver(id) {
+  if (disques.has(id)) {
+    await relierDisque(id);
+    const { yt } = bibliotheque.titre(id);
+    if (yt && yt.v) {
+      return yt.v;
+    }
+  }
   const titre = bibliotheque.titre(id);
   const videos = await youtube.chercherVideos(requetePour(titre), 50);
   const choix = meilleure(titre, videos, bibliotheque.videosRefusees(id));
@@ -53,6 +60,60 @@ async function trouver(id) {
     throw new youtube.ErreurYoutube("introuvable", "Aucune vidéo YouTube ne correspond à « " + titre.t + " ». Essaie « Changer de vidéo ».");
   }
   return choix.video.id;
+}
+
+/* ---------- Titres d'un même disque ---------- */
+
+const TITRES_MINIMUM = 4; // en dessous, chercher le disque ne ferait rien gagner
+const LISTES_LUES = 3;
+const disques = new Map(); // titre -> { ids, nom, artiste, recherche }
+
+/** Ces titres sont sur le même disque : la première écoute le cherche en entier, au lieu de chercher chaque titre. */
+export function reunir(ids, nom, artiste) {
+  if (ids.length >= TITRES_MINIMUM && !ids.every((id) => disques.has(id))) {
+    const disque = { ids, nom, artiste, recherche: null };
+    for (const id of ids) {
+      disques.set(id, disque);
+    }
+  }
+}
+
+/** Relie les titres du disque où se trouve celui-ci. Coûte une recherche, une seule fois. */
+function relierDisque(id) {
+  const disque = disques.get(id);
+  if (!disque.recherche) {
+    disque.recherche = chercherDisque(disque).catch(function (erreur) {
+      disque.recherche = null; // plus de connexion ou plus de quota : à refaire plus tard
+      throw erreur;
+    });
+  }
+  return disque.recherche;
+}
+
+async function chercherDisque({ ids, nom, artiste }) {
+  const voulu = compacter(sansInvites(nom));
+  const listes = await youtube.chercherPlaylists(artiste + " " + nom + " album");
+  for (const liste of listes.filter((element) => compacter(element.nom).includes(voulu)).slice(0, LISTES_LUES)) {
+    const restants = ids.filter((id) => !(bibliotheque.titre(id).yt || {}).v);
+    if (restants.length === 0) {
+      return;
+    }
+    let videos = [];
+    try {
+      videos = await youtube.videosDePlaylist(liste.id);
+    } catch (erreur) {
+      if (erreur.code !== "introuvable") {
+        throw erreur;
+      }
+    }
+    for (const id of restants) {
+      const choix = meilleure(bibliotheque.titre(id), videos, bibliotheque.videosRefusees(id));
+      if (choix && choix.sure) {
+        bibliotheque.definirVideo(id, choix.video.id, { note: choix.video.note, officielle: youtube.estOfficielle(choix.video) });
+      }
+    }
+    photos.reconnaitre(videos);
+  }
 }
 
 /** Vidéos proposées pour « Changer de vidéo », la plus ressemblante d'abord. Celles déjà refusées passent en dernier. */
@@ -142,6 +203,14 @@ export async function relierAuPassage(videos) {
 // correspondent sans aucun doute à un titre. Les titres qui restent sont cherchés un par un.
 
 export const RESERVE = 40; // recherches toujours laissées à la personne, sauf si elle décide de les utiliser
+
+let suite = () => null;
+
+/** Ce qui se prépare une fois tous les titres et toutes les photos trouvés : « prochaine() » renvoie une tâche d'une recherche, ou null. */
+export function definirSuite(prochaine) {
+  suite = prochaine;
+}
+
 const PAUSE = 4000;
 const PAUSE_MANUELLE = 800;
 const UNITES_PAR_LOT = 250; // coût maximum d'une recherche de playlists, contenu compris
@@ -321,7 +390,8 @@ async function etapeSuivante() {
     // Quand tous les titres sont prêts, les recherches servent aux photos qui manquent encore.
     const sansPhoto = restants.length === 0 ? photos.artistesAChercher() : [];
     preparation.photos = sansPhoto.length;
-    if (restants.length === 0 && sansPhoto.length === 0) {
+    const autre = restants.length === 0 && sansPhoto.length === 0 ? suite() : null;
+    if (restants.length === 0 && sansPhoto.length === 0 && !autre) {
       attente = 10 * 60000;
       suspendre("Tous tes titres sont préparés.", "");
     } else if (!navigator.onLine || !youtube.clePresente()) {
@@ -335,8 +405,10 @@ async function etapeSuivante() {
       annoncer(true, "");
       if (restants.length > 0) {
         preparation.relies += await preparerUnLot(restants);
-      } else {
+      } else if (sansPhoto.length > 0) {
         await photos.chercherParNom(sansPhoto[0]);
+      } else {
+        await autre();
       }
     }
   } catch (erreur) {

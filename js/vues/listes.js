@@ -5,7 +5,8 @@ import * as artistes from "../artistes.js";
 import * as fichiers from "../fichiers.js";
 import { mosaique } from "../photos.js";
 import { creer, icone, boutonIcone, annoncer, ouvrirMenu, demanderTexte } from "../interface.js";
-import { boutonsLecture, dureeTotale, vide, ajouterALaFile, choisirPlaylist } from "../composants.js";
+import { boutonsLecture, dureeTotale, vide, ajouterALaFile, choisirPlaylist, envoyerPlaylist } from "../composants.js";
+import * as nouveautes from "../nouveautes.js";
 import { listeFiltrable } from "./filtrable.js";
 import { pluriel, formaterDureeLongue } from "../outils.js";
 
@@ -19,6 +20,7 @@ export function vueBibliotheque() {
     noeud.replaceChildren(
       creer("h1", { texte: "Bibliothèque" }),
       creer("ul", { classe: "rayons" },
+        rayon("#/nouveautes", "nouveautes", "Nouveautés", resumerNouveautes()),
         rayon("#/coeurs", "coeur", "Coups de cœur", pluriel(bibliotheque.coupsDeCoeur().length, "titre")),
         rayon("#/artistes", "artiste", "Artistes", pluriel(artistes.listeArtistes().length, "artiste")),
         rayon("#/albums", "album", "Albums", pluriel(artistes.listeAlbums().length, "album")),
@@ -36,11 +38,18 @@ export function vueBibliotheque() {
   return {
     noeud, titre: "Bibliothèque",
     surEvenement(type) {
-      if (["tout", "playlist", "coeur", "fichier"].includes(type)) {
+      if (["tout", "playlist", "coeur", "fichier", "sorties"].includes(type)) {
         rendre();
       }
     },
   };
+}
+
+function resumerNouveautes() {
+  const nouvelles = nouveautes.nombreDeNouvelles();
+  return nouvelles > 0
+    ? pluriel(nouvelles, "sortie") + " depuis ta dernière visite"
+    : pluriel(nouveautes.sortiesRecentes().length, "sortie") + " de tes artistes en deux mois";
 }
 
 /** « image » : nom d'une icône, ou un élément. */
@@ -144,6 +153,7 @@ export function vuePlaylist(id) {
     ouvrirMenu(ancre, contexte.nom, [
       ids.length > 0 ? { icone: "plus", libelle: "Ajouter à la file", faire: () => ajouterALaFile(ids) } : null,
       ids.length > 0 ? { icone: "bibliotheque", libelle: "Copier dans une autre playlist", faire: () => choisirPlaylist(ids, ancre) } : null,
+      ids.length > 0 ? { icone: "partager", libelle: "Envoyer à un ami", faire: () => envoyerPlaylist(contexte.nom, ids) } : null,
       { icone: "crayon", libelle: "Renommer", faire: renommer },
       {
         icone: "poignee", libelle: liste.etat.reordonner ? "Terminer le rangement" : "Changer l'ordre",

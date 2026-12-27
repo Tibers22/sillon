@@ -84,6 +84,7 @@ const TRACES = {
   exclure: '<circle cx="12" cy="12" r="8"/><path d="m6.500 6.500 11 11"/>',
   coller: '<rect x="6" y="5.500" width="12" height="15" rx="2"/><path d="M9.500 5.500V4.300c0-.4.400-.8.800-.8h3.400c.4 0 .8.400.8.800v1.200"/>',
   suite: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>',
+  nouveautes: '<path d="m12 4.2 2.35 4.8 5.25.76-3.8 3.72.9 5.27L12 16.26l-4.7 2.49.9-5.27-3.8-3.72 5.25-.76z"/>',
 };
 
 export function icone(nom) {

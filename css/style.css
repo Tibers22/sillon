@@ -214,7 +214,17 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .pochette.grande img { transform: scale(1.334); } /* enlève les bandes noires de la grande image */
 .pochette.neutre { display: grid; place-items: center; }
 .pochette.neutre .etiquette { width: 62%; height: 62%; }
-.pochette.neutre .trou { fill: var(--surface-2); }
+.pochette.neutre .trou, .pochette.photo .trou { fill: var(--surface-2); }
+
+/* Une sortie dont l'image n'est pas encore connue : la photo de l'artiste, ou son étiquette comme un disque dans sa pochette. */
+.pochette.photo { display: grid; place-items: center; }
+.pochette.photo .portrait { width: 100%; height: 100%; margin: 0; border-radius: 0; }
+.pochette.photo svg.etiquette { width: 62%; height: 62%; margin: 0; }
+.bande-artistes.bande-sorties { grid-auto-columns: 134px; }
+.bande-sorties a { justify-items: stretch; align-content: start; text-align: left; }
+.vient-de-sortir { gap: 4px; margin-top: 12px; }
+.sorties .pochette { flex: none; width: 52px; margin: 8px 0; }
+.point { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--fort); vertical-align: 0.06em; }
 
 .fiche-tete { display: grid; gap: 18px; justify-items: start; }
 .fiche-photo { position: relative; width: 148px; }
@@ -222,6 +232,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .fiche-photo .bouton-icone { position: absolute; right: -4px; bottom: -4px; background: var(--fort); color: var(--sur-fort); border: 3px solid var(--fond); width: 48px; height: 48px; }
 .fiche-pochette { width: 168px; }
 .fiche-pochette .pochette { margin: 0; }
+.fiche-pochette > .etiquette { width: 100%; height: auto; aspect-ratio: 1; }
 .fiche-textes { display: grid; gap: 8px; min-width: 0; width: 100%; }
 .mosaique { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; overflow: hidden; background: var(--surface-2); }
 .mosaique.seule { grid-template-columns: 1fr; place-items: center; }
@@ -236,10 +247,21 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   .serres .bouton-aleatoire span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .lien-artiste { font-weight: 600; font-size: 1.125rem; text-underline-offset: 3px; }
+.resume-et-suivi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+
+/* Artistes suivis. */
+.bouton-suivre { flex: none; padding-left: 11px; }
+.bouton-suivre .icone { width: 20px; height: 20px; stroke-width: 2.3; }
+.bouton-suivre[aria-pressed="true"] { background: var(--surface-2); border-color: transparent; }
+.regle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-weight: 600; }
+.regle select { font-weight: 400; max-width: 100%; }
+.suivi { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--trait); }
+.rayons .suivi a { flex: 1; min-width: 0; border: 0; }
 @container (min-width: 560px) {
   .grille-artistes { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 30px 22px; }
   .grille-artistes.petite { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .bande-artistes { grid-auto-columns: 112px; gap: 20px; }
+  .bande-artistes.bande-sorties { grid-auto-columns: 148px; }
   .fiche-tete { grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: end; }
   .fiche-photo { width: 188px; }
   .fiche-photo .etiquette { width: 188px; height: 188px; }
@@ -305,6 +327,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .ligne-principal { flex: 1; min-width: 0; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; }
 .ligne-etiquette { position: relative; width: 40px; height: 40px; }
 .ligne-etiquette .etiquette { width: 40px; height: 40px; display: block; }
+.ligne-numero { display: grid; place-items: center; width: 32px; height: 32px; margin: 4px; border-radius: 50%; color: var(--texte-2); font-variant-numeric: tabular-nums; }
 .ligne-textes { min-width: 0; display: grid; }
 .ligne-titre { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
 .ligne-artiste { color: var(--texte-2); font-size: 0.9375rem; }
@@ -315,6 +338,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .injouable .ligne-principal { opacity: 0.45; }
 
 .en-cours .ligne-etiquette .etiquette { box-shadow: 0 0 0 2px var(--fond), 0 0 0 5px var(--diamant); }
+.en-cours .ligne-numero { background: var(--diamant); color: var(--wagon-fonce); font-weight: 700; }
 .en-cours .ligne-titre { font-weight: 800; }
 
 /* Titre de groupe dans une liste triée par artiste, par album ou par jour. */
@@ -384,7 +408,8 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 
 /* ---------- Bibliothèque ---------- */
 
-.rayons a { display: flex; align-items: center; gap: 14px; min-height: 64px; border-bottom: 1px solid var(--trait); text-decoration: none; }
+.rayons a, .rayons li > button:only-child { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; border-bottom: 1px solid var(--trait); text-decoration: none; }
+.pas-lui { justify-self: start; padding: 0; color: var(--texte-2); }
 .rayons .mosaique { flex: none; width: 48px; }
 .rayon-textes { display: grid; min-width: 0; font-weight: 600; }
 .rayon-textes .secondaire { font-weight: 400; font-size: 0.9375rem; }
@@ -479,6 +504,8 @@ details form { padding-top: 6px; }
 #nav-pages a[aria-current="page"] { opacity: 1; }
 #nav-pages a[aria-current="page"] .icone { stroke-width: 2.7; }
 .sur-ordinateur { display: none; }
+#nav-pages .sur-telephone a { position: relative; }
+.sur-telephone .nombre { position: absolute; left: calc(50% + 9px); top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--buvard); font-size: 0; }
 .synchro-en-erreur #nav-pages a[href="#/reglages"] .icone { background: radial-gradient(circle at 100% 0, var(--diamant) 0 5px, transparent 5.5px); }
 
 /* ---------- Platine ---------- */
@@ -649,6 +676,7 @@ details form { padding-top: 6px; }
   .nav-tete .bouton-icone:hover { background: rgb(248 216 212 / 0.16); }
   #nav-playlists a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 10px; }
   .nombre { font-size: 0.875rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
+  #nav-pages .nombre { margin-left: auto; }
 }
 @media (min-width: 900px) and (hover: hover) {
   #nav-pages a:hover:not([aria-current]), #nav-playlists a:hover:not([aria-current]) { background: rgb(248 216 212 / 0.14); }

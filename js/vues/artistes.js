@@ -5,8 +5,10 @@ import * as artistes from "../artistes.js";
 import * as monmix from "../monmix.js";
 import * as photos from "../photos.js";
 import { creer, icone, boutonIcone, ouvrirMenu } from "../interface.js";
-import { boutonsLecture, dureeTotale, listeTitres, vide, ajouterALaFile, choisirPlaylist } from "../composants.js";
+import { boutonsLecture, boutonSuivre, dureeTotale, listeTitres, vide, ajouterALaFile, choisirPlaylist } from "../composants.js";
+import * as nouveautes from "../nouveautes.js";
 import { listeFiltrable } from "./filtrable.js";
+import { ligneSortie } from "./nouveautes.js";
 import { grilleAlbums } from "./albums.js";
 import { chercherDepuisAilleurs } from "./recherche.js";
 import { choisirPhoto } from "./photo.js";
@@ -124,16 +126,19 @@ export function vueArtiste(cle) {
   }
   const nom = artistes.artiste(cle).nom;
   const contexte = { type: "artiste", id: cle, nom };
-  const resume = creer("p", { classe: "secondaire" });
+  const resume = creer("span", { classe: "secondaire" });
   const boutons = creer("div", { classe: "boutons-et-menu serres" });
+  const suivre = creer("span");
+  const sorties = creer("section", { classe: "bloc vient-de-sortir" });
   const photo = creer("div", { classe: "fiche-photo" },
     photos.portrait(cle, nom, { grande: true }),
     boutonIcone("crayon", "Changer la photo", () => choisirPhoto(cle, nom)));
   const titres = creer("section", { classe: "bloc" });
   const suite = creer("div", { classe: "blocs" });
   const noeud = creer("div", { classe: "page" },
-    creer("header", { classe: "fiche-tete" }, photo, creer("div", { classe: "fiche-textes" }, creer("h1", { texte: nom }), resume, boutons)),
-    titres, suite);
+    creer("header", { classe: "fiche-tete" }, photo, creer("div", { classe: "fiche-textes" }, creer("h1", { texte: nom }),
+      creer("div", { classe: "resume-et-suivi" }, resume, suivre), boutons)),
+    sorties, titres, suite);
 
   const siens = () => parAjoutRecent((artistes.artiste(cle) || { titres: [] }).titres);
   const liste = listeFiltrable({
@@ -169,8 +174,16 @@ export function vueArtiste(cle) {
     const lecture = boutonsLecture(aLire, contexte);
     lecture.append(creer("button", { type: "button", classe: "bouton", title: "Ses titres et ceux des artistes avec qui il joue", onclick: () => monmix.lancerAutourDeLArtiste(cle) }, icone("bibliotheque"), "Mix"));
     boutons.replaceChildren(lecture, boutonIcone("points", "Actions pour " + nom, menu));
+    suivre.replaceChildren(boutonSuivre(cle, nom));
+    rendreSorties();
     rendreTitres(artiste);
     suite.replaceChildren(...[blocInvite(artiste), blocAlbums(artiste), blocPartenaires(), blocYoutube(nom)].filter(Boolean));
+  }
+
+  function rendreSorties() {
+    const siennes = nouveautes.sortiesRecentes().filter((fiche) => fiche.cles.includes(cle));
+    sorties.hidden = siennes.length === 0;
+    sorties.replaceChildren(creer("h2", { texte: "Vient de sortir" }), creer("ul", { classe: "rayons sorties" }, siennes.map(ligneSortie)));
   }
 
   function rendreTitres(artiste) {
@@ -218,21 +231,25 @@ export function vueArtiste(cle) {
   /** Pour découvrir le reste de sa musique, au-delà de la bibliothèque. */
   function blocYoutube() {
     const chaine = photos.chaineConnue(cle);
-    return creer("section", { classe: "bloc" }, creer("h2", { texte: "Sur YouTube" }),
+    return creer("section", { classe: "bloc" }, creer("h2", { texte: "Tout le reste" }),
       creer("div", { classe: "boutons" },
+        creer("a", { classe: "bouton", href: "#/discographie/" + encodeURIComponent(cle) }, icone("album"), "Discographie"),
         chaine
-          ? creer("a", { classe: "bouton", href: "#/youtube/artiste/" + chaine + "/" + encodeURIComponent(nom) }, icone("video"), "Titres les plus écoutés et albums")
-          : creer("button", { type: "button", classe: "bouton", onclick: () => chercherDepuisAilleurs(nom, "artistes") }, icone("recherche"), "Chercher " + nom)),
+          ? creer("a", { classe: "bouton", href: "#/youtube/artiste/" + chaine + "/" + encodeURIComponent(nom) }, icone("video"), "Les plus écoutés")
+          : creer("button", { type: "button", classe: "bouton", onclick: () => chercherDepuisAilleurs(nom, "artistes") }, icone("recherche"), "Chercher sur YouTube")),
       creditYoutube("Photo et pochettes : YouTube"));
   }
 
   const rendreBientot = temporiser(rendre, 500);
+  const rendreSortiesBientot = temporiser(rendreSorties, 500);
   rendre();
   return {
     noeud, titre: nom,
     surEvenement(type) {
       if (["tout", "coeur", "playlist"].includes(type)) {
         rendreBientot();
+      } else if (type === "sorties" || type === "artiste") {
+        rendreSortiesBientot();
       }
     },
   };

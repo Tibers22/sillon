@@ -4,10 +4,11 @@ import { lire, ecrire } from "../base.js";
 import * as artistes from "../artistes.js";
 import * as bibliotheque from "../bibliotheque.js";
 import * as lecteur from "../lecteur.js";
+import * as photos from "../photos.js";
 import * as youtube from "../youtube.js";
 import { portrait } from "../photos.js";
 import { creer, icone, boutonIcone, annoncer, ouvrirMenu, etiquette } from "../interface.js";
-import { boutonCoeur, choisirPlaylist, ligneTitre, vide, ouvrirParoles, ajouterALaFile } from "../composants.js";
+import { boutonCoeur, boutonSuivre, choisirPlaylist, ligneTitre, vide, ouvrirParoles, ajouterALaFile } from "../composants.js";
 import { titrePropre } from "../association.js";
 import { formaterDuree, normaliser, pluriel, temporiser } from "../outils.js";
 
@@ -355,14 +356,24 @@ export function vuePlaylistYoutube(id) {
 }
 
 export function vueArtisteYoutube(id, nomArtiste) {
+  const nom = nomArtiste.replace(/ - Topic$/, "");
+  const cle = artistes.cleArtiste(nom);
+  const suivre = boutonSuivre(cle, nom);
+  suivre.addEventListener("click", function () {
+    if (!artistes.artiste(cle) && !photos.chaineConnue(cle)) {
+      bibliotheque.definirChaineTrouvee(cle, id); // pour sa photo dans Nouveautés
+      photos.completer();
+    }
+  });
   const albums = creer("div", { classe: "resultats" }, creer("p", { classe: "secondaire", texte: "Chargement…" }));
   const populaires = creer("div", { classe: "resultats" });
   const bouton = creer("button", { type: "button", classe: "bouton", onclick: chargerPopulaires }, "Voir les titres les plus écoutés (1 recherche)");
   populaires.append(bouton);
-  const photo = creer("div", { classe: "fiche-photo" }, etiquette(nomArtiste));
+  const photo = creer("div", { classe: "fiche-photo" }, etiquette(nom));
   const noeud = creer("div", { classe: "page" },
     creer("header", { classe: "fiche-tete" }, photo, creer("div", { classe: "fiche-textes" },
-      creer("h1", { texte: nomArtiste.replace(/ - Topic$/, "") }), creer("p", { classe: "secondaire", texte: "Sur YouTube" }))),
+      creer("h1", { texte: nom }), creer("p", { classe: "secondaire", texte: "Sur YouTube" }),
+      creer("div", { classe: "boutons" }, suivre, creer("a", { classe: "bouton", href: "#/discographie/" + encodeURIComponent(cle) + "/" + encodeURIComponent(nom) }, icone("album"), "Discographie")))),
     populaires,
     creer("section", { classe: "youtube" }, creer("h2", { texte: "Albums et playlists" }), albums));
 
@@ -371,7 +382,7 @@ export function vueArtisteYoutube(id, nomArtiste) {
     try {
       const videos = await youtube.videosPopulaires(id);
       const tous = () => videos.map(enregistrerVideo);
-      const contexte = { type: "youtube", nom: nomArtiste };
+      const contexte = { type: "youtube", nom };
       populaires.replaceChildren(creer("h2", { texte: "Les plus écoutés" }),
         creer("ul", { classe: "videos" }, videos.map((video, index) => ligneVideo(video, () => lecteur.jouerListe(tous(), index, contexte)))));
     } catch (erreur) {
@@ -384,7 +395,7 @@ export function vueArtisteYoutube(id, nomArtiste) {
   async function chercherAlbums() {
     boutonAlbums.disabled = true;
     try {
-      const liste = await youtube.chercherPlaylists(nomArtiste.replace(/ - Topic$/, "") + " album");
+      const liste = await youtube.chercherPlaylists(nom + " album");
       albums.replaceChildren(liste.length === 0 ? vide("YouTube ne trouve aucun album.") : grillePlaylists(liste));
     } catch (erreur) {
       albums.replaceChildren(messageErreur(erreur));
@@ -401,5 +412,5 @@ export function vueArtisteYoutube(id, nomArtiste) {
     albums.replaceChildren(liste.length === 0 ? boutonAlbums : grillePlaylists(liste));
   }).catch((erreur) => albums.replaceChildren(messageErreur(erreur)));
 
-  return { noeud, titre: nomArtiste };
+  return { noeud, titre: nom };
 }

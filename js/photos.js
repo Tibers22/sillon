@@ -211,9 +211,17 @@ function chaineRetenue(cle) {
   return c || (a !== "-" && a) || connue.c || "";
 }
 
+/** Artistes de la bibliothèque, et ceux que la personne suit sans avoir de titre d'eux. */
+function artistesAvecPortrait() {
+  const liste = artistes.listeArtistes();
+  const connus = new Set(liste.map(({ cle }) => cle));
+  const suivis = bibliotheque.suivisChoisis().filter(({ cle }) => !connus.has(cle));
+  return [...liste, ...suivis.map(({ cle, nom }) => ({ cle, nom, titres: [] }))];
+}
+
 /** Artistes dont on ne connaît ni photo ni chaîne. */
 function artistesSansChaine() {
-  return artistes.listeArtistes().filter((artiste) => !bibliotheque.choixPhoto(artiste.cle).p && !chaineRetenue(artiste.cle));
+  return artistesAvecPortrait().filter((artiste) => !bibliotheque.choixPhoto(artiste.cle).p && !chaineRetenue(artiste.cle));
 }
 
 /**
@@ -259,7 +267,7 @@ async function chercherPhotos() {
     parChaine.get(chaine).push(cle);
   }
 
-  for (const artiste of artistes.listeArtistes()) {
+  for (const artiste of artistesAvecPortrait()) {
     const connue = automatiques[artiste.cle] || {};
     const chaine = chaineRetenue(artiste.cle);
     if (chaine) {

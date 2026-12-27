@@ -16,9 +16,11 @@ Ce dépôt contient seulement l'application, **vide**. Chacun installe sa propre
 - Recherche dans tout YouTube, avec son API et son lecteur officiels
 - Coups de cœur, playlists, écoutes et photos d'artistes synchronisés entre les appareils
 - Pages Artistes et Albums, avec photos et pochettes. La photo de chaque artiste peut être changée
+- **Nouveautés** : les albums et singles sortis depuis deux mois chez les artistes suivis, même ceux qui ne sont pas encore dans la bibliothèque. La discographie de chacun s'écoute aussi en entier
 - Mix de 20 titres tirés des coups de cœur, ou autour d'un artiste ou d'un titre
 - File d'attente : glisser un titre vers la droite l'ajoute à la file
 - Import d'une liste de titres, d'un fichier CSV ou d'une playlist YouTube
+- Envoi d'une playlist à un ami par un lien YouTube, qu'il ouvre sans compte ni installation (50 titres au plus)
 - Page **Hors ligne** : tes fichiers MP3, M4A, FLAC ou WAV se lisent sans connexion, sans publicité et écran verrouillé. Un bouton du lecteur montre la vidéo du même titre
 - Sur iPhone, bandeau de lecture réductible à une ligne et gestes habituels : maintenir un titre pour son menu, balayer le lecteur pour l'ouvrir ou changer de titre
 - Mes écoutes (récentes et plus écoutées), minuteur d'arrêt, thème clair ou sombre, raccourcis clavier
@@ -122,9 +124,13 @@ Tes propres fichiers audio s'ajoutent dans la page **Hors ligne**, sur chaque ap
 
 | Donnée | Où elle est gardée |
 | --- | --- |
-| Coups de cœur, playlists, écoutes, photos choisies, clé YouTube | Ton dépôt GitHub privé et tes appareils reliés |
+| Coups de cœur, playlists, écoutes, artistes suivis, photos choisies, clé YouTube | Ton dépôt GitHub privé et tes appareils reliés |
 | Clé GitHub | Uniquement sur les appareils où tu l'as collée |
 | Fichiers audio | Uniquement sur l'appareil où tu les as ajoutés |
+
+En plus de GitHub, deux services répondent à l'app. YouTube reçoit les recherches et lit les vidéos. Le catalogue public d'Apple reçoit les noms des artistes suivis. Sillon n'a pas de serveur et n'envoie aucune statistique.
+
+**D'où viennent les nouveautés ?** Du catalogue public d'Apple, gratuit, sans compte ni clé. Sillon y prend seulement des noms, des dates et des durées, et la musique vient de YouTube. Au début, il cherche chaque artiste une fois, ce qui prend environ 7 secondes par artiste. Ensuite, il regarde les sorties deux fois par jour, quand il est ouvert. Si deux artistes portent le même nom, « Ce n'est pas le bon artiste ? », en bas de la discographie, permet de choisir.
 
 **La synchronisation s'est arrêtée.** La clé GitHub a sans doute expiré (au bout d'un an). Crée-en une nouvelle, puis utilise « Remplacer la clé GitHub » dans les réglages de chaque appareil.
 
@@ -147,6 +153,7 @@ Sans étape de compilation : HTML, CSS et modules JavaScript.
 | `js/synchro.js` | Lecture et envoi dans le dépôt privé |
 | `js/youtube.js`, `js/association.js`, `js/associer.js` | Recherche, choix de la bonne vidéo, préparation des titres |
 | `js/artistes.js`, `js/photos.js` | Artistes et albums déduits des titres, photos |
+| `js/apple.js`, `js/nouveautes.js`, `js/disques.js` | Catalogue d'Apple, sorties des artistes suivis, écoute d'un disque |
 | `js/mix.js`, `js/monmix.js` | Tirage des mix |
 | `js/fichiers.js`, `js/etiquettes.js`, `js/importer.js` | Import des fichiers audio et des listes |
 | `js/platine.js`, `js/disque.js`, `js/gestes.js`, `js/vues/` | Affichage |
@@ -169,5 +176,6 @@ Le code est sous licence [MIT](LICENSE) : tu peux l'utiliser, le modifier et le 
 
 ## Crédits
 
+- Noms et dates des sorties : [API de recherche iTunes](https://performance-partners.apple.com/search-api) d'Apple
 - Police [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) de Mathieu Triay, licence OFL
 - Idée du calcul de ressemblance entre un titre et une vidéo : [spotDL](https://github.com/spotDL/spotify-downloader) (seul le principe est repris, sans le téléchargement)

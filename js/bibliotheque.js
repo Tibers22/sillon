@@ -5,7 +5,7 @@ import { lire, ecrire, modifier } from "./base.js";
 import { bibliothequeVide, estActif, fusionner, serialiser, RECENTS_GARDES } from "./fusion.js";
 import { identifiantTitre, normaliser, temporiser } from "./outils.js";
 
-/** Événements : « coeur », « playlist », « titre », « artiste », « ecoute », « fichier », « tout » (detail.id quand il existe). */
+/** Événements : « coeur », « playlist », « titre », « artiste », « sorties », « ecoute », « fichier », « tout » (detail.id quand il existe). */
 export const evenements = new EventTarget();
 
 let donnees = bibliothequeVide();
@@ -66,6 +66,7 @@ function indexerTitre(id) {
 // Un court délai regroupe les changements qui se suivent. Il reste court : fermer l'app juste après
 // un changement ne doit rien perdre.
 let aEnregistrer = false;
+let enregistrements = 0; // en cours
 const enregistrerApresDelai = temporiser(enregistrer, 120);
 
 function enregistrerBientot() {
@@ -76,18 +77,21 @@ function enregistrerBientot() {
 /** Fusionne avec ce qui est enregistré : une autre fenêtre de Sillon a pu y mettre ses propres changements. */
 async function enregistrer() {
   aEnregistrer = false;
+  enregistrements++;
   try {
     await modifier("etat", "bibliotheque", (enregistree) => (enregistree ? fusionner(enregistree, donnees) : donnees));
   } catch (erreur) {
     aEnregistrer = true;
     console.error("Enregistrement impossible", erreur);
     evenements.dispatchEvent(new CustomEvent("echec-enregistrement"));
+  } finally {
+    enregistrements--;
   }
 }
 
-/** La page se ferme : pas le temps de relire et de fusionner, on écrit directement s'il reste un changement. */
+/** La page se ferme : pas le temps de relire et de fusionner, on écrit directement ce qui n'est pas encore enregistré. */
 export function enregistrerEnPartant() {
-  if (aEnregistrer) {
+  if (aEnregistrer || enregistrements > 0) {
     aEnregistrer = false;
     ecrire("etat", "bibliotheque", donnees).catch(() => {});
   }
@@ -664,6 +668,60 @@ export function photosChoisies() {
     }
   }
   return resultat;
+}
+
+/* ---------- Artistes suivis et sorties ---------- */
+
+/** Suivre ou non les sorties d'un artiste. « nom » : pour un artiste qui n'est dans aucun titre de la bibliothèque. */
+export function definirSuivi(cleArtiste, suivi, nom = "") {
+  const actuel = donnees.artistes[cleArtiste] || { p: "", c: "", m: 0 };
+  donnees.artistes[cleArtiste] = { ...actuel, s: suivi ? 1 : 0, n: nom || actuel.n || "", ms: Date.now() };
+  modifie("artiste", cleArtiste);
+}
+
+/** Artistes que la personne a choisi de suivre elle-même : [{ cle, nom }]. */
+export function suivisChoisis() {
+  const resultat = [];
+  for (const [cle, artiste] of Object.entries(donnees.artistes)) {
+    if (artiste.s === 1) {
+      resultat.push({ cle, nom: artiste.n || "" });
+    }
+  }
+  return resultat;
+}
+
+/** Identifiants trouvés dans le catalogue d'Apple : Map(artiste -> identifiant, ou « - » s'il n'y est pas). */
+export function definirIdentifiantsApple(identifiants) {
+  for (const [cle, identifiant] of identifiants) {
+    const actuel = donnees.artistes[cle] || { p: "", c: "", m: 0 };
+    donnees.artistes[cle] = { ...actuel, i: identifiant, mi: Date.now() };
+  }
+  if (identifiants.size > 0) {
+    modifie("sorties");
+  }
+}
+
+/**
+ * Sorties récentes, par identifiant : { n: nom, a: artiste, d: date, g: album, ep ou single, l: page chez Apple,
+ * c: [artistes suivis], p: [{ t, a, d, yt }], le: date d'arrivée }.
+ */
+export function sorties() {
+  return donnees.sorties;
+}
+
+/** Ajoute ou met à jour des sorties. Celles qui n'ont pas changé gardent leur date, pour ne rien envoyer d'inutile. */
+export function definirSorties(nouvelles) {
+  let change = false;
+  for (const [id, sortie] of nouvelles) {
+    const { m, ...actuelle } = donnees.sorties[id] || {};
+    if (serialiser(actuelle) !== serialiser(sortie)) {
+      donnees.sorties[id] = { ...sortie, m: Date.now() };
+      change = true;
+    }
+  }
+  if (change) {
+    modifie("sorties");
+  }
 }
 
 /* ---------- Écoutes ---------- */
