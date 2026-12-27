@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+*.mp3
+*.m4a
+*.flac
+*.wav
+*.ogg
+*.opus
+*.aiff
+.env
+bibliotheque*.json
+*sauvegarde*.json

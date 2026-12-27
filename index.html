@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sillon</title>
+  <meta name="description" content="Ma musique : coups de cœur, playlists et fichiers, sur Mac et iPhone.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <!-- Seuls ces sites peuvent être contactés : l'app elle-même, YouTube et GitHub. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube.com; connect-src 'self' https://api.github.com https://www.googleapis.com; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#10382e">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sillon">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preload" href="polices/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+
+  <nav id="nav" aria-label="Navigation">
+    <a class="marque" href="#/" aria-label="Sillon, accueil">
+      <svg viewBox="0 0 40 60" aria-hidden="true">
+        <path d="M37 16.400H20A3.400 3.400 0 0 0 20 23.200A17 17 0 0 1 20 57.200H3"/>
+        <path class="jaune" d="M37 9.600H20A10.200 10.200 0 0 0 20 30A10.200 10.200 0 0 1 20 50.400H3"/>
+        <path d="M37 2.800H20A17 17 0 0 0 20 36.800A3.400 3.400 0 0 1 20 43.600H3"/>
+      </svg>
+      <span>Sillon</span>
+    </a>
+    <ul id="nav-pages"></ul>
+    <div class="nav-section">
+      <div class="nav-tete">
+        <h2>Playlists</h2>
+        <button type="button" id="nouvelle-playlist" class="bouton-icone" aria-label="Nouvelle playlist" title="Nouvelle playlist">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <ul id="nav-playlists"></ul>
+    </div>
+  </nav>
+
+  <main id="contenu" tabindex="-1"></main>
+
+  <aside id="platine" aria-label="Lecteur" class="sans-titre"></aside>
+
+  <div id="voile" hidden></div>
+  <div id="feuille" role="dialog" aria-modal="true" hidden></div>
+  <div id="annonce" role="status" aria-live="polite"></div>
+  <audio id="son" preload="auto"></audio>
+
+  <noscript>Sillon a besoin de JavaScript.</noscript>
+  <script src="js/secours.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
