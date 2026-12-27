@@ -1,7 +1,7 @@
 // Le lecteur : gère la file d'attente et choisit, pour chaque titre, le fichier de
 // l'appareil s'il existe, sinon la vidéo YouTube.
 
-import { lire as lireBase, ecrire } from "./base.js";
+import { lire as lireBase, ecrire, ecrireEnPartant, reprendreCopie } from "./base.js";
 import * as bibliotheque from "./bibliotheque.js";
 import * as fichiers from "./fichiers.js";
 import * as associer from "./associer.js";
@@ -74,10 +74,12 @@ export async function installer(baliseSon, emplacementVideo) {
   brancherVideo();
   brancherEcranVerrouille();
   document.addEventListener("visibilitychange", surVisibilite);
-  window.addEventListener("pagehide", memoriserMaintenant);
+  window.addEventListener("pagehide", () => ecrireEnPartant("lecture", aMemoriser()));
 
   bibliotheque.reprendreAnciennesEcoutes((await lireBase("etat", "ecoutes")) || []);
-  const derniere = await lireBase("etat", "lecture");
+  const enregistree = await lireBase("etat", "lecture");
+  const copie = reprendreCopie("lecture");
+  const derniere = copie && (!enregistree || copie.le >= (enregistree.le || 0)) ? copie : enregistree;
   if (derniere && Array.isArray(derniere.file)) {
     const connu = (id) => Boolean(bibliotheque.titre(id));
     const titre = bibliotheque.titre(derniere.file[derniere.index]);
@@ -102,11 +104,16 @@ export async function installer(baliseSon, emplacementVideo) {
 
 const memoriser = temporiser(memoriserMaintenant, 1500);
 
-function memoriserMaintenant() {
-  ecrire("etat", "lecture", {
+function aMemoriser() {
+  return {
     file: etat.file, index: etat.index, attente: etat.attente, initial: etat.initial, ancre: etat.ancre,
     position: etat.position, aleatoire: etat.aleatoire, repeter: etat.repeter, contexte: etat.contexte, volume: etat.volume,
-  }).catch((erreur) => console.warn("File de lecture non enregistrée", erreur));
+    le: Date.now(),
+  };
+}
+
+function memoriserMaintenant() {
+  ecrire("etat", "lecture", aMemoriser()).catch((erreur) => console.warn("File de lecture non enregistrée", erreur));
 }
 
 /* ---------- Lancer un titre ---------- */

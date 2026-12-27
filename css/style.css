@@ -607,7 +607,7 @@ details form { padding-top: 6px; }
   #platine.ouverte .scene { width: 100%; }
   #platine.ouverte[data-source="youtube"] .scene { aspect-ratio: 16 / 9; min-height: 200px; }
   #platine.ouverte[data-source="disque"] .scene { width: min(74vw, 38dvh); margin: 0 auto; }
-  #platine.ouverte .platine-corps { overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 14px; align-content: start; padding: 20px var(--marge) calc(env(safe-area-inset-bottom, 0px) + 28px); }
+  #platine.ouverte .platine-corps { overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; padding: 20px var(--marge) calc(env(safe-area-inset-bottom, 0px) + 28px); }
   #platine.ouverte .platine-textes { pointer-events: none; }
   #platine.ouverte .platine-titre { font-size: 1.625rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.1; }
   #platine.ouverte .platine-artiste { display: none; }
@@ -653,7 +653,7 @@ details form { padding-top: 6px; }
   #platine[data-source="youtube"] .scene { aspect-ratio: 16 / 9; }
   #platine:not([data-source="youtube"]) .scene { padding: 28px 28px 6px; }
   #platine:not([data-source="youtube"]) .scene .disque { max-width: min(100%, 40dvh); margin: 0 auto; }
-  .platine-corps { overflow-y: auto; padding: 18px 20px 28px; display: grid; gap: 14px; align-content: start; }
+  .platine-corps { overflow-y: auto; padding: 18px 20px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
   .platine-textes { pointer-events: none; }
   .platine-titre { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.012em; line-height: 1.12; }
   #platine:not(.sans-titre) .platine-artiste { display: none; }

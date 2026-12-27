@@ -1,7 +1,7 @@
 // La bibliothèque en mémoire : titres, coups de cœur, playlists, photos choisies et écoutes.
 // Chaque changement est enregistré sur l'appareil puis signalé au reste de l'app.
 
-import { lire, ecrire, modifier } from "./base.js";
+import { lire, ecrire, ecrireEnPartant, modifier, reprendreCopie } from "./base.js";
 import { bibliothequeVide, estActif, fusionner, serialiser, RECENTS_GARDES } from "./fusion.js";
 import { identifiantTitre, normaliser, temporiser } from "./outils.js";
 
@@ -23,6 +23,11 @@ export async function charger() {
   const enregistree = await lire("etat", "bibliotheque");
   if (enregistree) {
     donnees = fusionner(bibliothequeVide(), enregistree);
+  }
+  const copie = reprendreCopie("bibliotheque");
+  if (copie) {
+    donnees = fusionner(donnees, copie); // un changement fait juste avant la fermeture
+    enregistrerBientot();
   }
   appareil = await lire("etat", "appareil");
   if (!appareil) {
@@ -93,7 +98,7 @@ async function enregistrer() {
 export function enregistrerEnPartant() {
   if (aEnregistrer || enregistrements > 0) {
     aEnregistrer = false;
-    ecrire("etat", "bibliotheque", donnees).catch(() => {});
+    ecrireEnPartant("bibliotheque", donnees);
   }
 }
 

@@ -311,7 +311,7 @@ function marques(id) {
 
 /**
  * Une ligne de liste. « complement » remplace la durée (nombre d'écoutes, par exemple).
- * « sansArtiste » : clé de l'artiste dont c'est la page ou le groupe, qu'il est inutile de répéter.
+ * « sansArtiste » : clé de l'artiste dont c'est la page ou le groupe, qu'il est inutile de répéter (ou plusieurs clés).
  * « selection » ({ ids, basculer }) : la ligne se coche au lieu de se lancer.
  * « numero » : sa place sur le disque, montrée à la place de la photo.
  */
@@ -328,7 +328,7 @@ export function ligneTitre(id, options = {}) {
     creer("span", { classe: "ligne-etiquette" }, numero > 0 ? creer("span", { classe: "ligne-numero", texte: numero }) : portraitDuTitre(titre)),
     creer("span", { classe: "ligne-textes" },
       creer("span", { classe: "ligne-titre" }, creer("span", { classe: "tronque", texte: titre.t }), marques(id)),
-      sansArtiste ? autresArtistes(titre, sansArtiste) : creer("span", { classe: "ligne-artiste tronque", texte: titre.a || "Artiste inconnu" })),
+      sansArtiste ? autresArtistes(titre, [sansArtiste].flat()) : creer("span", { classe: "ligne-artiste tronque", texte: titre.a || "Artiste inconnu" })),
     creer("span", { classe: "ligne-album tronque", texte: titre.al || "" }),
     creer("span", { classe: "ligne-date", texte: formaterDate(date) }),
     creer("span", { classe: "ligne-duree", texte: complement === null ? formaterDuree(titre.d) : complement }));
@@ -348,9 +348,9 @@ export function ligneTitre(id, options = {}) {
   return ligne;
 }
 
-/** « avec Lune » quand l'artiste n'est pas seul, sinon l'album (visible seulement s'il n'a pas sa colonne). */
-function autresArtistes(titre, cle) {
-  const autres = nomsDeGroupes(titre.a).filter((nom) => artistes.cleArtiste(nom) !== cle);
+/** « avec Lune » quand il y a d'autres artistes que ceux-là, sinon l'album (visible seulement s'il n'a pas sa colonne). */
+function autresArtistes(titre, cles) {
+  const autres = nomsDeGroupes(titre.a).filter((nom) => !cles.includes(artistes.cleArtiste(nom)));
   if (autres.length > 0) {
     return creer("span", { classe: "ligne-artiste tronque", texte: "avec " + autres.join(", ") });
   }

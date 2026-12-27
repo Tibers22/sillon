@@ -270,7 +270,7 @@ export function vueSortie(id) {
     resume.textContent = decrire(fiche) + (duree > 0 ? ", " + formaterDureeLongue(duree) : "") + ". Sorti le " + ecrireDate(fiche.date, { year: "numeric" }) + ".";
     const contexte = { type: "disque", id, nom: fiche.nom };
     boutons.replaceChildren(boutonsLecture(ids, contexte), boutonIcone("points", "Actions pour ce disque", menu));
-    const liste = listeTitres(ids, contexte, { numeros: true, sansArtiste: artistes.cleArtiste(disques.nomsDesArtistes(fiche).split(", ")[0]) });
+    const liste = listeTitres(ids, contexte, { numeros: true, sansArtiste: disques.nomsDesArtistes(fiche).split(", ").map(artistes.cleArtiste) });
     liste.classList.add("sans-album");
     zone.replaceChildren(ids.length > 0 ? liste : vide("Apple ne donne pas la liste de ses titres.",
       creer("button", { type: "button", classe: "bouton", onclick: () => chercherDepuisAilleurs(disques.nomsDesArtistes(fiche) + " " + fiche.nom, "albums") }, icone("recherche"), "Chercher l'album sur YouTube")));

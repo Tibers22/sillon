@@ -105,6 +105,36 @@ export function modifier(magasin, cle, transformer) {
   });
 }
 
+/* Quand la page se ferme, le navigateur interrompt parfois l'écriture en cours. localStorage, lui, écrit
+   tout de suite : une copie y attend le prochain démarrage. */
+
+const COPIE = "sillon-copie-";
+const COPIES = ["bibliotheque", "lecture"];
+
+/** Dernière écriture dans « etat », pendant que la page se ferme. */
+export function ecrireEnPartant(cle, valeur) {
+  if (ecrituresBloquees) {
+    return;
+  }
+  ecrire("etat", cle, valeur).catch(() => {});
+  try {
+    localStorage.setItem(COPIE + cle, JSON.stringify(valeur));
+  } catch {
+    // Stockage plein ou refusé : il reste l'écriture normale.
+  }
+}
+
+/** La copie laissée à la dernière fermeture, ou null. Elle ne sert qu'une fois. */
+export function reprendreCopie(cle) {
+  try {
+    const copie = JSON.parse(localStorage.getItem(COPIE + cle));
+    localStorage.removeItem(COPIE + cle);
+    return copie;
+  } catch {
+    return null;
+  }
+}
+
 export function effacer(magasin, cle) {
   return executer(magasin, "readwrite", (objets) => objets.delete(cle));
 }
@@ -123,7 +153,7 @@ export function ecouterEffacement() {
   canal = new BroadcastChannel("sillon");
   canal.onmessage = function (evenement) {
     if (evenement.data === "effacement") {
-      ecrituresBloquees = true;
+      ecrituresBloquees = true; // ni base, ni copie en partant
     } else if (evenement.data === "efface") {
       location.reload();
     }
@@ -139,6 +169,7 @@ function prevenir(message) {
 /** Efface tout. Plus rien n'est écrit ensuite, jusqu'au rechargement de la page. */
 export async function toutEffacer() {
   ecrituresBloquees = true;
+  COPIES.forEach(reprendreCopie);
   prevenir("effacement");
   await executer("fichiers", "readwrite", (objets) => objets.clear());
   await executer("etat", "readwrite", (objets) => objets.clear());
