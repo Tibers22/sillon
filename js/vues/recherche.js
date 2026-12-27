@@ -279,15 +279,8 @@ function ligneVideo(video, surLecture = null) {
   }, { "aria-pressed": "false" });
   coeur.classList.add("coeur");
 
-  const menu = boutonIcone("points", "Actions pour " + video.titre, function (evenement) {
-    const ancre = evenement.currentTarget;
-    ouvrirMenu(ancre, video.titre, [
-      { icone: "file", libelle: "Lire ensuite", faire: () => { lecteur.lireEnsuite(enregistrerVideo(video)); annoncer("À suivre : " + video.titre); } },
-      { icone: "plus", libelle: "Ajouter à la file", faire: () => ajouterALaFile([enregistrerVideo(video)]) },
-      { icone: "bibliotheque", libelle: "Ajouter à une playlist", faire: () => choisirPlaylist([enregistrerVideo(video)], ancre) },
-      { icone: "paroles", libelle: "Chercher les paroles", faire: () => ouvrirParoles(enregistrerVideo(video)) },
-    ]);
-  });
+  const menu = boutonIcone("points", "Actions pour " + video.titre, (evenement) => menuVideo(video, evenement.currentTarget));
+  ligne.surMaintien = (ancre = menu) => menuVideo(video, ancre);
 
   ligne.append(
     creer("button", { type: "button", classe: "video", onclick: lire },
@@ -299,6 +292,16 @@ function ligneVideo(video, surLecture = null) {
         creer("span", { classe: "secondaire tronque", texte: youtube.nomDeChaine(video.chaine) }))),
     coeur, menu);
   return ligne;
+}
+
+function menuVideo(video, ancre) {
+  const retour = () => menuVideo(video, ancre);
+  ouvrirMenu(ancre, video.titre, [
+    { icone: "file", libelle: "Lire ensuite", faire: () => { lecteur.lireEnsuite(enregistrerVideo(video)); annoncer("À suivre : " + video.titre); } },
+    { icone: "plus", libelle: "Ajouter à la file", faire: () => ajouterALaFile([enregistrerVideo(video)]) },
+    { icone: "bibliotheque", libelle: "Ajouter à une playlist", faire: () => choisirPlaylist([enregistrerVideo(video)], ancre, { retour }) },
+    { icone: "paroles", libelle: "Chercher les paroles", faire: () => ouvrirParoles(enregistrerVideo(video)) },
+  ]);
 }
 
 function grillePlaylists(playlists) {
@@ -332,7 +335,7 @@ export function vuePlaylistYoutube(id) {
       const tous = () => videos.map(enregistrerVideo);
       const contexte = { type: "youtube", nom: nom.textContent };
       boutons.replaceChildren(
-        creer("button", { type: "button", classe: "bouton principal", onclick: () => lecteur.jouerListe(tous(), 0, contexte, { dansLOrdre: true }) }, icone("lire"), "Lire"),
+        creer("button", { type: "button", classe: "bouton principal", "data-lire": "", onclick: () => lecteur.jouerListe(tous(), 0, contexte, { dansLOrdre: true }) }, icone("lire"), "Lire"),
         creer("button", { type: "button", classe: "bouton", onclick: () => lecteur.jouerEnAleatoire(tous(), contexte) }, icone("aleatoire"), "Aléatoire"),
         creer("button", {
           type: "button", classe: "bouton",

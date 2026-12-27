@@ -24,6 +24,7 @@ export const etat = {
   ancre: -1,
   source: null, // « fichier » ou « youtube »
   statut: "arret", // arret, chargement, lecture, pause, attente (appui sur la vidéo), erreur
+  publicite: false, // YouTube passe une publicité avant le titre (le statut reste « chargement »)
   message: "",
   position: 0,
   duree: 0,
@@ -51,6 +52,9 @@ function signaler(nom) {
 }
 
 function changer(modifications) {
+  if (modifications.statut) {
+    etat.publicite = false;
+  }
   Object.assign(etat, modifications);
   signaler("etat");
   memoriser();
@@ -269,11 +273,11 @@ export function basculer() {
     return;
   }
   son.debloquer();
-  if (etat.statut === "lecture") {
+  if (etat.statut === "lecture" || etat.publicite) {
     if (etat.source === "fichier") {
       son.pause();
     } else {
-      video.pause();
+      arreterVideo();
     }
     return;
   }
@@ -287,6 +291,14 @@ export function basculer() {
     son.reprendre().catch(echec);
   } else {
     reprendreVideo();
+  }
+}
+
+/** YouTube signale la pause d'une vidéo, mais pas celle d'une publicité. */
+function arreterVideo() {
+  video.pause();
+  if (etat.publicite) {
+    changer({ statut: "pause", message: "" });
   }
 }
 
@@ -340,7 +352,7 @@ function arreterIci() {
 export function mettreEnPause() {
   if (etat.statut === "lecture" || etat.statut === "chargement") {
     son.pause();
-    video.pause();
+    arreterVideo();
   }
 }
 
@@ -624,8 +636,8 @@ function brancherVideo() {
   });
   video.evenements.addEventListener("publicite", function () {
     const message = "Publicité YouTube. Le titre suit.";
-    if (etat.statut !== "chargement" || etat.message !== message) {
-      changer({ statut: "chargement", message });
+    if (!etat.publicite) {
+      changer({ statut: "chargement", message, publicite: true });
     }
   });
   video.evenements.addEventListener("bloquee", () => changer({ statut: "attente", message: "Appuie sur la vidéo pour lancer la musique." }));

@@ -251,11 +251,12 @@ function placerFeuille(feuille, ancre) {
     return;
   }
   const bouton = ancre.getBoundingClientRect();
-  let gauche = Math.min(bouton.right - largeur, window.innerWidth - largeur - marge);
+  const auPointeur = bouton.width === 0; // clic droit : le menu part du pointeur, vers la droite et vers le bas
+  let gauche = Math.min(auPointeur ? bouton.left : bouton.right - largeur, window.innerWidth - largeur - marge);
   gauche = Math.max(marge, gauche);
-  let haut = bouton.bottom + 6;
+  let haut = bouton.bottom + (auPointeur ? 0 : 6);
   if (haut + hauteur > window.innerHeight - marge) {
-    haut = Math.max(marge, bouton.top - hauteur - 6);
+    haut = Math.max(marge, auPointeur ? window.innerHeight - marge - hauteur : bouton.top - hauteur - 6);
   }
   const scene = document.querySelector(".scene").getBoundingClientRect();
   const recouvre = gauche + largeur > scene.left && gauche < scene.right && haut < scene.bottom && haut + hauteur > scene.top;

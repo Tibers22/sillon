@@ -3,7 +3,7 @@
 // VERSION et FICHIERS sont écrits par « npm run version » : à relancer après chaque
 // modification, sinon les appareils gardent l'ancienne version.
 
-const VERSION = "9b0cb8738cc6";
+const VERSION = "04a486ccb3b0";
 const FICHIERS = [
   "css/style.css",
   "icones/icone-180.png",

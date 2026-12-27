@@ -288,10 +288,11 @@ function rendre() {
   elements.message.hidden = jeu.message === "";
   elements.platine.classList.toggle("a-toucher", jeu.statut === "attente");
 
-  const enLecture = jeu.statut === "lecture";
-  const enCharge = jeu.statut === "chargement";
-  if (elements.lire.dataset.etat !== jeu.statut) {
-    elements.lire.dataset.etat = jeu.statut;
+  const enLecture = jeu.statut === "lecture" || jeu.publicite;
+  const enCharge = jeu.statut === "chargement" && !jeu.publicite;
+  const cle = jeu.publicite ? "publicite" : jeu.statut;
+  if (elements.lire.dataset.etat !== cle) {
+    elements.lire.dataset.etat = cle;
     elements.lire.replaceChildren(icone(enLecture ? "pause" : "lire"));
     elements.lire.setAttribute("aria-label", enLecture ? "Mettre en pause" : "Lire");
     elements.lire.title = enLecture ? "Mettre en pause" : "Lire";
