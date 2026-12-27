@@ -316,13 +316,23 @@ export function vueDiscographie(cle, nomDonne) {
     segments, zone, creer("button", { type: "button", classe: "bouton-texte pas-lui", texte: "Ce n'est pas le bon artiste ?", onclick: corriger }));
   let sorties = [];
   let genre = "album";
+  let demande = 0; // la dernière chose demandée : une réponse en retard est ignorée
+
+  function attendre() {
+    segments.replaceChildren();
+    zone.replaceChildren(creer("p", { classe: "secondaire", texte: "Chargement…" }));
+    demande++;
+    return demande;
+  }
 
   /** Des artistes portent parfois le même nom : la personne reconnaît le sien à ses titres. */
   async function corriger() {
-    segments.replaceChildren();
-    zone.replaceChildren(creer("p", { classe: "secondaire", texte: "Chargement…" }));
+    const numero = attendre();
     try {
       const trouves = await nouveautes.homonymes(nom);
+      if (numero !== demande) {
+        return;
+      }
       const choix = (identifiant, ...contenu) => creer("li", {}, creer("button", {
         type: "button",
         onclick: function () {
@@ -334,7 +344,9 @@ export function vueDiscographie(cle, nomDonne) {
         trouves.map(({ id, genre: style, titres }) => choix(id, creer("span", { texte: titres.join(", ") }), creer("span", { classe: "secondaire", texte: style }))),
         choix("-", trouves.length === 0 ? "Ne plus chercher ses sorties" : "Aucun de ceux-là")));
     } catch (erreur) {
-      zone.replaceChildren(vide(erreur.message));
+      if (numero === demande) {
+        zone.replaceChildren(vide(erreur.message));
+      }
     }
   }
 
@@ -357,21 +369,23 @@ export function vueDiscographie(cle, nomDonne) {
   }
 
   async function charger() {
-    zone.replaceChildren(creer("p", { classe: "secondaire", texte: "Chargement…" }));
+    const numero = attendre();
     try {
       const identifiant = await nouveautes.identifiantDe(cle, nom);
-      if (identifiant === "-") {
-        zone.replaceChildren(vide(insecables("Le catalogue d'Apple n'a pas cet artiste, ou pas sous ce nom.")));
+      const trouvees = identifiant === "-" ? [] : (await apple.sortiesDesArtistes([identifiant], 200, { presse: true })).get(identifiant) || [];
+      if (numero !== demande) {
         return;
       }
-      sorties = (await apple.sortiesDesArtistes([identifiant], 200, { presse: true })).get(identifiant) || [];
-      if (sorties.length === 0) {
-        zone.replaceChildren(vide("Aucun disque à son nom."));
-        return;
+      sorties = trouvees;
+      if (sorties.length > 0) {
+        rendre();
+      } else {
+        zone.replaceChildren(vide(identifiant === "-" ? "Le catalogue d'Apple n'a pas cet artiste, ou pas sous ce nom." : "Aucun disque à son nom."));
       }
-      rendre();
     } catch (erreur) {
-      zone.replaceChildren(vide(erreur.message, creer("button", { type: "button", classe: "bouton", texte: "Réessayer", onclick: charger })));
+      if (numero === demande) {
+        zone.replaceChildren(vide(erreur.message, creer("button", { type: "button", classe: "bouton", texte: "Réessayer", onclick: charger })));
+      }
     }
   }
   charger();
